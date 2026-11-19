@@ -1,0 +1,27 @@
+
+# Données médicales
+Dataset/
+splits/
+*.dcm
+*.zip
+
+# Environnement Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Poids des modèles
+*.pt
+*.pth
+*.h5
+*.ckpt
+*.onnx
+
+# Fichiers temporaires
+.ipynb_checkpoints/
