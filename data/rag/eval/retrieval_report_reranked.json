@@ -1,0 +1,138 @@
+{
+  "hybrid": {
+    "hit_at_6": 1,
+    "mrr_at_6": 0.8833333333333333,
+    "questions": [
+      {
+        "id": "q01",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_a5_operation_2023",
+          "bts_guideline_2023",
+          "bts_a3_air_leak_2023",
+          "bts_guideline_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q02",
+        "docs": [
+          "bts_summary_2023",
+          "bts_a1_acute_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_a1_acute_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q03",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_summary_2023",
+          "bts_a1_acute_2023",
+          "bts_a1_acute_2023",
+          "bts_a1_acute_2023",
+          "bts_a1_acute_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q04",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_a1_acute_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_a4_surgery_2023",
+          "bts_a4_surgery_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q05",
+        "docs": [
+          "bts_a3_air_leak_2023",
+          "bts_a3_air_leak_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q06",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_a4_surgery_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_a4_surgery_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q07",
+        "docs": [
+          "bts_a4_surgery_2023",
+          "bts_a1_acute_2023",
+          "bts_guideline_2023",
+          "bts_a5_operation_2023",
+          "bts_a5_operation_2023",
+          "bts_guideline_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 0.3333333333333333
+      },
+      {
+        "id": "q08",
+        "docs": [
+          "bts_pathways_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_summary_2023",
+          "bts_guideline_2023",
+          "bts_pathways_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 0.5
+      },
+      {
+        "id": "q09",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_guideline_2023",
+          "bts_summary_2023",
+          "bts_a2_first_episode_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      },
+      {
+        "id": "q10",
+        "docs": [
+          "bts_guideline_2023",
+          "bts_a2_first_episode_2023",
+          "bts_guideline_2023",
+          "bts_a2_first_episode_2023",
+          "bts_a2_first_episode_2023",
+          "bts_a2_first_episode_2023"
+        ],
+        "hit": true,
+        "reciprocal_rank": 1.0
+      }
+    ]
+  }
+}

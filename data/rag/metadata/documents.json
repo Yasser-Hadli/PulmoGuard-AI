@@ -1,0 +1,98 @@
+[
+  {
+    "doc_id": "bts_guideline_2023",
+    "title": "British Thoracic Society Guideline for Pleural Disease",
+    "filename": "01_bts_guideline_pleural_disease.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 42,
+    "sha256": "58c90bd65c4299fd7664caaa0bc0face60319ff7e00cef385c33240ef028ac20",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/bts-guideline-for-pleural-disease/",
+    "scope": "Core guideline including spontaneous pneumothorax"
+  },
+  {
+    "doc_id": "bts_summary_2023",
+    "title": "BTS Guideline for Pleural Disease: Summary",
+    "filename": "02_bts_guideline_summary.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 14,
+    "sha256": "c73a6280f75abb5be292ae8f07388fcae8b1ff1faac8e98a40f935aa696841f9",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/bts-guideline-for-pleural-disease-summary-of-guideline/",
+    "scope": "Concise recommendations"
+  },
+  {
+    "doc_id": "bts_pathways_2023",
+    "title": "BTS Pleural Disease Clinical Pathways and Decision Trees",
+    "filename": "03_bts_clinical_pathways.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 7,
+    "sha256": "806190447da712fa517947c076c5a00efe99c2173c9c6af5311697999916bb9f",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/bts-guideline-for-pleural-disease-appendix-1-clinical-pathwaysdecision-trees/",
+    "scope": "Clinical pathways and decision trees"
+  },
+  {
+    "doc_id": "bts_a1_acute_2023",
+    "title": "Online Appendix A1: Pneumothorax Best Acute Management",
+    "filename": "04_bts_appendix_a1_acute_management.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 36,
+    "sha256": "1fa01c4690e795853d7415944c247c127b70577b5376e9e0a870cba14a373b1b",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/online-appendix-a1-pleural-disease-pneumothorax-best-acute-management/",
+    "scope": "Evidence review for acute management"
+  },
+  {
+    "doc_id": "bts_a2_first_episode_2023",
+    "title": "Online Appendix A2: First Episode Resolution and Optimal Management",
+    "filename": "05_bts_appendix_a2_first_episode.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 4,
+    "sha256": "39826c4fa30a8674f8c22062f5792e27697bd0fb2cb3d5f49c1a4f6e3d26010d",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/online-appendix-a2-pleural-disease-pneumothorax-first-episode-resolution-optimal-management/",
+    "scope": "Evidence review for first episode resolution"
+  },
+  {
+    "doc_id": "bts_a3_air_leak_2023",
+    "title": "Online Appendix A3: Ongoing Air Leak Optimal Management",
+    "filename": "06_bts_appendix_a3_air_leak.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 7,
+    "sha256": "a26be9f47283fb3f1461b129d8bed34b4c41a41dc85fe20ce3f75447465aad96",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/online-appendix-a3-pleural-disease-pneumothorax-ongoing-air-leak-optimal-management/",
+    "scope": "Evidence review for persistent air leak"
+  },
+  {
+    "doc_id": "bts_a4_surgery_2023",
+    "title": "Online Appendix A4: Pneumothorax Optimal Surgical Approach",
+    "filename": "07_bts_appendix_a4_surgical_approach.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 11,
+    "sha256": "e432e3669393aa67419fc1a6f75aac3bada4d7bac792fe1755b5a0a5090b4d8b",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/online-appendix-a4-pleural-disease-pneumothorax-optimal-surgical-approach/",
+    "scope": "Evidence review comparing surgical approaches"
+  },
+  {
+    "doc_id": "bts_a5_operation_2023",
+    "title": "Online Appendix A5: Pneumothorax Optimal Operation",
+    "filename": "08_bts_appendix_a5_operation.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 13,
+    "sha256": "db604a7949159fbdc136d414e845922f54e0286af65d71d3a6434ed621ac180f",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/online-appendix-a5-pleural-disease-pneumothorax-optimal-operation/",
+    "scope": "Evidence review for operative technique"
+  }
+]

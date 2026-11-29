@@ -1,0 +1,49 @@
+{
+  "document": {
+    "doc_id": "bts_pathways_2023",
+    "title": "BTS Pleural Disease Clinical Pathways and Decision Trees",
+    "filename": "03_bts_clinical_pathways.pdf",
+    "year": 2023,
+    "organization": "British Thoracic Society",
+    "language": "en",
+    "pages": 7,
+    "sha256": "806190447da712fa517947c076c5a00efe99c2173c9c6af5311697999916bb9f",
+    "source_url": "https://www.brit-thoracic.org.uk/document-library/guidelines/pleural-disease/bts-guideline-for-pleural-disease-appendix-1-clinical-pathwaysdecision-trees/",
+    "scope": "Clinical pathways and decision trees"
+  },
+  "extraction": {
+    "method": "docling",
+    "fallback": false,
+    "error": null
+  },
+  "pages": [
+    {
+      "page": 1,
+      "markdown": "## Appendix 1 - Clinical pathways/decision trees\n\n## Pneumothorax Pathway\n\n<!-- image -->\n\n* Pneumothorax of sufficient size to intervene depends on clinical context but, in general, usually ≥ 2cm laterally or apically on CXR, or any size on CT scan which can be safely accessed with radiological support.\n\n† If ambulatory pathway available locally.\n\n‡ At review, if enlarging pneumothorax or symptoms consider chest drain insertion and admission.\n\n§ Success: improvement in symptoms and sustained improvement on CXR.\n\n# Talc pleurodesis can be considered on the first episode of pneumothorax in high risk patients in whom repeat pneumothorax would be hazardous (eg, severe COPD).\n\nCXR, chest X-ray; COPD, chronic obstruc�ve pulmonary disease; OPD, outpa�ent department; PSP, primary spontaneous pneumothorax; SSP, secondary spontaneous pneumothorax."
+    },
+    {
+      "page": 2,
+      "markdown": "## Unilateral pleural effusion diagnos�c pathway\n\n<!-- image -->\n\nCXR, chest X-ray; FBC, full blood count; LDH, lactate dehydrogenase; NT-proBNP, N-terminal prohormone brain natriure�c pep�de; PE, pulmonary embolism; TB, tuberculosis; TUS, thoracic ultrasound."
+    },
+    {
+      "page": 3,
+      "markdown": "## Unilateral pleural effusion diagnos�c pathway - Tables 1-3\n\n## Table 1\n\n## Light's criteria\n\nPleural fluid is an exudate if one or more of the following criteria are met:\n\n- Pleural fluid protein divided by serum protein is &gt;0.5\n- Pleural fluid lactate dehydrogenase (LDH) divided by serum LDH is &gt;0.6\n- Pleural fluid LDH &gt;2/3 the upper limits of laboratory normal value for serum LDH\n\n## Table 2\n\n| Transudates | Exudates |\n|-------------------------------------------------------------------|--------------------------------------------------------------|\n| Common · Congestive cardiac | Common · Malignancy · Pleural infection · Pulmonary embolism |\n| failure · Liver cirrhosis · Hypoalbuminaemia · Nephrotic syndrome | |\n| | · Autoimmune pleuritis |\n| Less common | Less common |\n| · Nephrotic syndrome | · Drugs |\n| · Mitral stenosis | · Lymphatic disorders |\n| · Peritoneal dialysis | · Meigs syndrome |\n| · Chronic hypothyroidism | · Post-coronary artery bypass graft |\n| · Constrictive pericarditis | · Benign asbestos related pleural effusion |\n\n## Table 3\n\n## Causes of lymphocytic pleural effusion\n\nMalignancy\n\nTuberculosis\n\nLymphoma\n\nCongestive cardiac failure\n\nPost-coronary bypass graft\n\nRheumatoid arthritis\n\nChylothorax\n\nYellow nail syndrome"
+    },
+    {
+      "page": 4,
+      "markdown": "## Unilateral pleural effusion diagnos�c pathway - Tables 4-6\n\n## Table 4\n\n## Causes of bilateral pleural effusions\n\nCongestive cardiac failure\n\nHypoalbuminaemia\n\nRenal failure\n\nLiver failure\n\nSLE and other autoimmune diseases\n\nWidespread malignancy including abdominal/pelvic malignancy\n\nBilateral pulmonary embolus\n\n## Table 5\n\n## Pleural fluid lipid values in chylothorax and pseudochylothorax\n\n## Chylothorax:\n\n- Triglycerides\n- Cholesterol\n- high &gt;1.24 mmol/L (110 mg/dL)\n- low\n- Cholesterol crystals\n- absent\n- Chylomicrons\n- usually present\n\n## Pseudochylothorax:\n\n- Triglycerides\n- low\n- Cholesterol\n- high &gt;5.18 mmol/L (200 mg/dL)\n- Cholesterol crystals\n- often present\n- Chylomicrons\n- absent\n\n## Table 6\n\n## Causes of chylothorax and pseudochylothorax\n\n## Chylothorax:\n\n- Trauma:\n- Neoplasm:\n\nthoracic surgery (especially if involving posterior mediastinum, eg, oesophagectomy), thoracic injuries\n\nlymphoma or metastatic carcinoma\n\n- Miscellaneous:\n- Idiopathic (about 10%)\n\ndisorders of lymphatics (including lymphangioleiomyomatosis), tuberculosis, cirrhosis, obstruction of the central veins, chyloascites\n\n## Pseudochylothorax:\n\n- Tuberculosis\n- Rheumatoid arthritis"
+    },
+    {
+      "page": 5,
+      "markdown": "## Suspected pleural infec�on, non-purulent fluid - ini�al decision tree\n\n<!-- image -->\n\n* Assuming ultrasound demonstrates safe volume of accessible pleural fluid.\n\n† As evidenced by ongoing temperature, persisting elevation of inflammatory markers. Those with septations and pleural pH &gt;7.4 should also be considered for drainage.\n\n| Initial pH | Level of risk for CPPE / pleural infection | Initial action regarding drainage |\n|----------------|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n| ≤ 7.2 | High risk | Insert ICD, assuming ultrasound demonstrates safe volume of accessible pleural fluid |\n| > 7.2 to < 7.4 | Intermediate risk | Check LDH and review other parameters which may support CPPE / pleural infection. Consider ICD insertion if LDH > 900, especially if any of the following: · Large pleural fluid volume · Low pleural fluid glucose (72 mg/dL / ≤ 4.0 mmol/L) · Pleural contrast enhancement on CT · Septation on ultrasound |\n| ≥ 7.4 | Very low risk | No indication for immediate ICD |\n\nCPPE, complex parapneumonic effusion; LDH, lactate dehydrogenase; ICD, intercostal drain."
+    },
+    {
+      "page": 6,
+      "markdown": "## Pleural infec�on treatment pathway\n\n<!-- image -->\n\nAntibiotic therapy should be based on likely organisms initially and adapted according to positive culture results, with consideration of anaerobic cover throughout. *\n\nIntrapleural treatment may be considered prior to surgical treatment in liaison with surgical expertise. †\n\nICD, intercostal drain; TPA, �ssue plasminogen ac�vator; VATS, video-assisted thoracoscopy surgery."
+    },
+    {
+      "page": 7,
+      "markdown": "## Malignant pleural effusion pathway\n\n<!-- image -->\n\nIPC, indwelling pleural catheter."
+    }
+  ]
+}
