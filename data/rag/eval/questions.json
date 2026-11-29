@@ -1,0 +1,12 @@
+[
+  {"id":"q01","question":"Qu'est-ce qu'un pneumothorax spontané et quels types sont distingués ?","relevant_docs":["bts_guideline_2023","bts_summary_2023"],"keywords":["spontaneous pneumothorax","primary","secondary"]},
+  {"id":"q02","question":"Dans quels cas une prise en charge conservatrice peut-elle être envisagée ?","relevant_docs":["bts_guideline_2023","bts_summary_2023","bts_a1_acute_2023"],"keywords":["conservative management","minimally symptomatic"]},
+  {"id":"q03","question":"Que disent les recommandations sur la prise en charge ambulatoire du pneumothorax spontané ?","relevant_docs":["bts_guideline_2023","bts_a1_acute_2023","bts_pathways_2023"],"keywords":["ambulatory management","follow-up"]},
+  {"id":"q04","question":"Quels facteurs de haut risque influencent le parcours clinique ?","relevant_docs":["bts_pathways_2023","bts_guideline_2023"],"keywords":["high-risk characteristics","haemodynamic compromise"]},
+  {"id":"q05","question":"Quelles options sont discutées lorsqu'une fuite d'air persiste ?","relevant_docs":["bts_a3_air_leak_2023","bts_guideline_2023"],"keywords":["ongoing air leak","blood pleurodesis","endobronchial"]},
+  {"id":"q06","question":"Quelle est la différence entre VATS et thoracotomie pour prévenir la récidive ?","relevant_docs":["bts_a4_surgery_2023","bts_guideline_2023"],"keywords":["VATS","thoracotomy","recurrence"]},
+  {"id":"q07","question":"Quelles techniques opératoires sont évaluées pour le pneumothorax ?","relevant_docs":["bts_a5_operation_2023","bts_guideline_2023"],"keywords":["bullectomy","pleurodesis","pleurectomy"]},
+  {"id":"q08","question":"La taille visible sur la radiographie suffit-elle à décider de la prise en charge ?","relevant_docs":["bts_guideline_2023","bts_summary_2023"],"keywords":["symptoms","high-risk","size"]},
+  {"id":"q09","question":"Quel suivi est conseillé après un pneumothorax et quelles précautions concernent l'avion ?","relevant_docs":["bts_guideline_2023","bts_summary_2023"],"keywords":["follow-up","flying","radiological resolution"]},
+  {"id":"q10","question":"Quel est le rôle de la chirurgie après un premier épisode résolu ?","relevant_docs":["bts_a2_first_episode_2023","bts_guideline_2023"],"keywords":["first episode","elective surgery","recurrence"]}
+]
