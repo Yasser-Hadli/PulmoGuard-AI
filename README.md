@@ -25,3 +25,13 @@ vision/             dépendances et image Docker vision
 
 Consultez `README_RAG.md` pour le RAG et `docs/vision_training.md` pour la
 préparation de la classification.
+
+## Préparer la classification sans l'entraîner
+
+```bash
+python -m src.vision.prepare_data --skip-regression-targets
+python -m src.vision.check_training_readiness
+```
+
+Ces commandes auditent les données et vérifient le pipeline. La commande
+`train_classification` reste volontairement séparée.
