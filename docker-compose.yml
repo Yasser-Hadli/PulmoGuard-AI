@@ -44,6 +44,30 @@ services:
     depends_on:
       - rag-api
 
+  vision-training:
+    profiles: ["training"]
+    build:
+      context: .
+      dockerfile: vision/Dockerfile
+    container_name: pulmoguard-vision-training
+    env_file:
+      - .env
+    environment:
+      VISION_DATASET_DIR: /data/vision
+      VISION_DICOM_DIR: /data/vision/dicom-images-train
+      VISION_ANNOTATIONS_CSV: /data/vision/train-rle.csv
+      VISION_ARTIFACTS_DIR: /app/artifacts/vision
+    volumes:
+      - ${VISION_DATASET_DIR:-./data/vision}:/data/vision:ro
+      - ./models:/app/models
+      - ./artifacts:/app/artifacts
+    command:
+      - python
+      - -m
+      - src.vision.train_classification
+      - --config
+      - configs/classification.yaml
+
 volumes:
   qdrant_storage:
   hf_models:
