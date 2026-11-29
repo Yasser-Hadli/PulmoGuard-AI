@@ -35,3 +35,8 @@ python -m src.vision.check_training_readiness
 
 Ces commandes auditent les données et vérifient le pipeline. La commande
 `train_classification` reste volontairement séparée.
+
+## Visualiser le prétraitement
+
+Les notebooks pédagogiques sont disponibles dans `notebooks/vision/`. Ils
+montrent chaque transformation séparément et n'exécutent aucun entraînement.
