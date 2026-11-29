@@ -1,0 +1,83 @@
+"""Classification-specific split statistics and DataLoader construction."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import torch
+from torch.utils.data import DataLoader
+
+from .config import VisionPaths
+from .ml_dataloaders import make_loader
+from .segmentation_dataset import load_splits
+
+
+@dataclass(frozen=True)
+class ClassBalance:
+    positive: int
+    negative: int
+
+    @property
+    def positive_fraction(self) -> float:
+        total = self.positive + self.negative
+        return self.positive / total if total else 0.0
+
+    @property
+    def positive_weight(self) -> float:
+        if self.positive == 0:
+            raise ValueError("Training split contains no positive examples")
+        return self.negative / self.positive
+
+
+@dataclass(frozen=True)
+class ClassificationLoaders:
+    train: DataLoader
+    validation: DataLoader
+    test: DataLoader
+    balance: ClassBalance
+
+
+def training_class_balance(paths: VisionPaths) -> ClassBalance:
+    train = load_splits(paths.splits_dir)["train"]
+    positive = int((train.positive == "True").sum())
+    negative = int((train.positive == "False").sum())
+    if positive + negative != len(train):
+        raise ValueError("Training split contains invalid labels")
+    return ClassBalance(positive=positive, negative=negative)
+
+
+def build_classification_loaders(
+    paths: VisionPaths,
+    *,
+    batch_size: int,
+    image_size: int,
+    num_workers: int,
+    seed: int,
+    augment: bool = True,
+) -> ClassificationLoaders:
+    common = {
+        "paths": paths,
+        "batch_size": batch_size,
+        "size": image_size,
+        "num_workers": num_workers,
+        "seed": seed,
+    }
+    train = make_loader(
+        "train", "classification", augment=augment, shuffle=True, **common
+    )
+    validation = make_loader(
+        "val", "classification", augment=False, shuffle=False, **common
+    )
+    test = make_loader(
+        "test", "classification", augment=False, shuffle=False, **common
+    )
+    return ClassificationLoaders(
+        train=train,
+        validation=validation,
+        test=test,
+        balance=training_class_balance(paths),
+    )
+
+
+def positive_weight_tensor(balance: ClassBalance, device: torch.device) -> torch.Tensor:
+    return torch.tensor([balance.positive_weight], dtype=torch.float32, device=device)
