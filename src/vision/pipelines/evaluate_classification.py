@@ -56,6 +56,8 @@ def main() -> None:
         criterion,
         device,
         threshold=float(config.training["decision_threshold"]),
+        show_progress=True,
+        progress_description="Test",
     )
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

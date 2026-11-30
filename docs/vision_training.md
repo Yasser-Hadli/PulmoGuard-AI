@@ -31,6 +31,19 @@ Entraînement, uniquement après validation de l'audit :
 python -m src.vision.pipelines.train_classification --config configs/classification.yaml
 ```
 
+Analyse du seuil sur la validation, avant l'évaluation finale :
+
+```bash
+python -m src.vision.pipelines.analyze_classification_thresholds \
+  --config configs/classification.yaml
+```
+
+Cette commande génère les courbes ROC et précision-recall, un tableau des
+seuils et une matrice de confusion dans
+`artifacts/vision/classification/threshold_analysis/`. Par défaut, le seuil
+qui maximise le F1 sur la validation est sélectionné. L'option
+`--minimum-recall` permet d'imposer une sensibilité minimale.
+
 Évaluation finale, une seule fois après sélection définitive du modèle :
 
 ```bash

@@ -30,6 +30,7 @@ def main() -> None:
     paths = VisionPaths.from_env()
     paths.require_inputs()
 
+    print("Chargement des partitions et préparation des DataLoaders...", flush=True)
     loaders = build_classification_loaders(
         paths,
         batch_size=int(config.data["batch_size"]),
@@ -38,6 +39,7 @@ def main() -> None:
         seed=config.seed,
         augment=bool(config.data["augment"]),
     )
+    print("Initialisation du modèle ResNet18...", flush=True)
     model = build_classifier(
         str(config.model["name"]),
         pretrained=bool(config.model["pretrained"]),
@@ -47,6 +49,13 @@ def main() -> None:
     )
     device = select_device()
     model.to(device)
+    total_epochs = int(config.training["epochs"])
+    print(
+        f"Prêt : device={device.type} epochs={total_epochs} "
+        f"train_batches={len(loaders.train)} "
+        f"validation_batches={len(loaders.validation)}",
+        flush=True,
+    )
     criterion = nn.BCEWithLogitsLoss(
         pos_weight=positive_weight_tensor(loaders.balance, device)
     )
@@ -63,7 +72,8 @@ def main() -> None:
     best_score = -math.inf
     epochs_without_improvement = 0
 
-    for epoch in range(1, int(config.training["epochs"]) + 1):
+    for epoch in range(1, total_epochs + 1):
+        print(f"\n=== Époque {epoch}/{total_epochs} ===", flush=True)
         train_metrics = run_epoch(
             model,
             loaders.train,
@@ -72,6 +82,8 @@ def main() -> None:
             threshold=threshold,
             optimizer=optimizer,
             use_amp=bool(config.training["use_amp"]),
+            show_progress=True,
+            progress_description="Entraînement",
         )
         validation_metrics = run_epoch(
             model,
@@ -80,6 +92,8 @@ def main() -> None:
             device,
             threshold=threshold,
             use_amp=False,
+            show_progress=True,
+            progress_description="Validation",
         )
         history.append(
             {"epoch": epoch, "train": train_metrics, "validation": validation_metrics}
@@ -100,9 +114,11 @@ def main() -> None:
             epochs_without_improvement += 1
         save_history(history, config.outputs["history"], config.outputs["curves"])
         print(
-            f"epoch={epoch} train_loss={train_metrics['loss']:.4f} "
+            f"Résumé époque {epoch}/{total_epochs} : "
+            f"train_loss={train_metrics['loss']:.4f} "
             f"val_loss={validation_metrics['loss']:.4f} "
-            f"val_{monitor}={score:.4f}"
+            f"val_{monitor}={score:.4f}",
+            flush=True,
         )
         if epochs_without_improvement >= patience:
             print(f"Early stopping after {epoch} epochs")

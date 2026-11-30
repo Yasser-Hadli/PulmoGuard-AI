@@ -64,6 +64,25 @@ def binary_metrics(
     }
 
 
+def _print_progress(
+    description: str,
+    current_batch: int,
+    total_batches: int,
+    running_loss: float,
+) -> None:
+    """Render one in-place terminal progress line without extra dependencies."""
+    width = 30
+    ratio = current_batch / total_batches if total_batches else 1.0
+    filled = min(width, round(width * ratio))
+    bar = "#" * filled + "-" * (width - filled)
+    print(
+        f"\r{description:<14} [{bar}] {ratio:6.1%} "
+        f"batch {current_batch}/{total_batches} loss={running_loss:.4f}",
+        end="\n" if current_batch >= total_batches else "",
+        flush=True,
+    )
+
+
 def run_epoch(
     model: nn.Module,
     loader: DataLoader,
@@ -73,16 +92,21 @@ def run_epoch(
     threshold: float,
     optimizer: torch.optim.Optimizer | None = None,
     use_amp: bool = False,
+    show_progress: bool = False,
+    progress_description: str | None = None,
 ) -> dict[str, float]:
     training = optimizer is not None
     model.train(training)
     total_loss = 0.0
     labels: list[float] = []
     probabilities: list[float] = []
+    processed_samples = 0
+    total_batches = len(loader)
+    description = progress_description or ("Train" if training else "Validation")
     amp_enabled = use_amp and device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
 
-    for batch in loader:
+    for batch_index, batch in enumerate(loader, start=1):
         images = batch["image"].to(device, non_blocking=True)
         targets = batch["target"].to(device, non_blocking=True).float()
         if training:
@@ -95,9 +119,18 @@ def run_epoch(
                 scaler.scale(loss).backward()
                 scaler.step(optimizer)
                 scaler.update()
-        total_loss += float(loss.detach()) * images.shape[0]
+        batch_size = images.shape[0]
+        total_loss += float(loss.detach()) * batch_size
+        processed_samples += batch_size
         labels.extend(targets.detach().cpu().tolist())
         probabilities.extend(torch.sigmoid(logits.detach()).cpu().tolist())
+        if show_progress:
+            _print_progress(
+                description,
+                batch_index,
+                total_batches,
+                total_loss / processed_samples,
+            )
 
     metrics = binary_metrics(labels, probabilities, threshold)
     metrics["loss"] = total_loss / len(labels)
