@@ -11,10 +11,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .config import VisionPaths
-from .preprocessing import index_dicoms, read_dicom, resize
-from .segmentation_dataset import load_annotations
-from .verification_masques import merge_masks
+from ..config import VisionPaths
+from ..data.annotations import merge_masks
+from ..data.datasets import load_annotations
+from ..data.dicom import index_dicoms, read_dicom, resize
 
 
 def select_examples(annotations: dict[str, list[str]]) -> dict[str, str]:

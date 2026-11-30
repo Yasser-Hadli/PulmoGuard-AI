@@ -4,7 +4,7 @@ Le script suivant produit des preuves visuelles reproductibles sans entraîner
 de modèle :
 
 ```bash
-python -m src.vision.validate_preprocessing
+python -m src.vision.validation.preprocessing
 ```
 
 Il sélectionne de manière déterministe :

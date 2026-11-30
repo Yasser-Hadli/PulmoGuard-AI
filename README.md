@@ -29,8 +29,8 @@ préparation de la classification.
 ## Préparer la classification sans l'entraîner
 
 ```bash
-python -m src.vision.prepare_data --skip-regression-targets
-python -m src.vision.check_training_readiness
+python -m src.vision.pipelines.prepare_data --skip-regression-targets
+python -m src.vision.validation.readiness
 ```
 
 Ces commandes auditent les données et vérifient le pipeline. La commande

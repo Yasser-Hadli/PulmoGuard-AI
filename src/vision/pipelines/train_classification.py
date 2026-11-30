@@ -8,11 +8,17 @@ import math
 import torch
 from torch import nn
 
-from .classification_data import build_classification_loaders, positive_weight_tensor
-from .config import VisionPaths
-from .models import build_classifier
-from .training import run_epoch, save_checkpoint, save_history, select_device, set_reproducible_seed
-from .training_config import load_classification_config
+from ..config import VisionPaths
+from ..data.classification import build_classification_loaders, positive_weight_tensor
+from ..models import build_classifier
+from ..training.configuration import load_classification_config
+from ..training.engine import (
+    run_epoch,
+    save_checkpoint,
+    save_history,
+    select_device,
+    set_reproducible_seed,
+)
 
 
 def main() -> None:

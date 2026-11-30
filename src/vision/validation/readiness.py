@@ -7,12 +7,12 @@ import json
 import platform
 from pathlib import Path
 
-from .classification_data import training_class_balance
-from .config import VisionPaths
-from .preprocessing import index_dicoms
-from .segmentation_dataset import SegmentationDataset, load_annotations, load_splits
-from .training_config import load_classification_config
-from .validate_splits import validate_split_tables
+from ..config import VisionPaths
+from ..data.classification import training_class_balance
+from ..data.datasets import SegmentationDataset, load_annotations, load_splits
+from ..data.dicom import index_dicoms
+from ..training.configuration import load_classification_config
+from .splits import validate_split_tables
 
 
 def readiness_report(config_path: str | Path, sample_count: int = 3) -> dict[str, object]:

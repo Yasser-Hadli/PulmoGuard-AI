@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.vision.audit_dataset import audit_dataset
 from src.vision.config import VisionPaths
+from src.vision.data.audit import audit_dataset
 
 
 def test_audit_records_invalid_dicom_without_crashing(tmp_path: Path):

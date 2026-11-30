@@ -13,7 +13,7 @@ La commande suivante enchaîne l'audit, la création des partitions,
 l'illustration du prétraitement et les cibles de régression :
 
 ```bash
-python -m src.vision.prepare_data
+python -m src.vision.pipelines.prepare_data
 ```
 
 Elle ne crée ni n'entraîne aucun modèle. Les partitions sont stratifiées avec

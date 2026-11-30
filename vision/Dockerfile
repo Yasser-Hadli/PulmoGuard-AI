@@ -20,4 +20,4 @@ RUN python -m pip install --upgrade pip \
 COPY src /app/src
 COPY configs /app/configs
 
-CMD ["python", "-m", "src.vision.train_classification", "--config", "configs/classification.yaml"]
+CMD ["python", "-m", "src.vision.pipelines.train_classification", "--config", "configs/classification.yaml"]

@@ -3,7 +3,7 @@
 L'audit est produit par :
 
 ```bash
-python -m src.vision.audit_dataset
+python -m src.vision.data.audit
 ```
 
 Il vérifie les annotations RLE, les correspondances DICOM, les doublons, les

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.vision.preprocessing import normalize, resize
+from src.vision.data.dicom import normalize, resize
 
 
 def test_normalization_maps_pixels_to_unit_interval():

@@ -11,8 +11,8 @@ from typing import Any
 import pandas as pd
 import pydicom
 
-from .config import VisionPaths
-from .verification_masques import decode_rle
+from ..config import VisionPaths
+from .annotations import decode_rle
 
 
 def _add_anomaly(

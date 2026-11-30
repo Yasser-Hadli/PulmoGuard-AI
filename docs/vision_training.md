@@ -22,19 +22,19 @@ configs/classification.yaml
 Préparation des données :
 
 ```bash
-python -m src.vision.prepare_data --skip-regression-targets
+python -m src.vision.pipelines.prepare_data --skip-regression-targets
 ```
 
 Entraînement, uniquement après validation de l'audit :
 
 ```bash
-python -m src.vision.train_classification --config configs/classification.yaml
+python -m src.vision.pipelines.train_classification --config configs/classification.yaml
 ```
 
 Évaluation finale, une seule fois après sélection définitive du modèle :
 
 ```bash
-python -m src.vision.evaluate_classification \
+python -m src.vision.pipelines.evaluate_classification \
   --config configs/classification.yaml
 ```
 

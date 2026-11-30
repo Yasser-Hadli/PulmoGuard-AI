@@ -1,6 +1,6 @@
 import pytest
 
-from src.vision.training import binary_metrics
+from src.vision.training.engine import binary_metrics
 
 
 def test_binary_metrics_reports_expected_confusion_matrix():

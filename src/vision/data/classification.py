@@ -7,9 +7,9 @@ from dataclasses import dataclass
 import torch
 from torch.utils.data import DataLoader
 
-from .config import VisionPaths
-from .ml_dataloaders import make_loader
-from .segmentation_dataset import load_splits
+from ..config import VisionPaths
+from .dataloaders import make_loader
+from .datasets import load_splits
 
 
 @dataclass(frozen=True)

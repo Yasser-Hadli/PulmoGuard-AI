@@ -9,8 +9,8 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from .config import VisionPaths
-from .segmentation_dataset import SegmentationDataset
+from ..config import VisionPaths
+from .datasets import SegmentationDataset
 
 
 class PulmoDataset(Dataset):

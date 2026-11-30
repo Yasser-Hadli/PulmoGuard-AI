@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import argparse
 
-from .audit_dataset import audit_dataset, save_audit
-from .config import VisionPaths
-from .regression_targets import generate_targets
-from .split_dataset import build_splits
-from .validate_preprocessing import generate_preprocessing_evidence
+from ..config import VisionPaths
+from ..data.audit import audit_dataset, save_audit
+from ..data.regression_targets import generate_targets
+from ..data.splits import build_splits
+from ..validation.preprocessing import generate_preprocessing_evidence
 
 
 def main() -> None:

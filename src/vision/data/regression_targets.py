@@ -8,10 +8,10 @@ from pathlib import Path
 import pandas as pd
 import pydicom
 
-from .config import VisionPaths
-from .preprocessing import index_dicoms
-from .segmentation_dataset import load_annotations, load_splits
-from .verification_masques import merge_masks
+from ..config import VisionPaths
+from .annotations import merge_masks
+from .datasets import load_annotations, load_splits
+from .dicom import index_dicoms
 
 
 def compute_target(annotations: list[str], shape: tuple[int, int]) -> dict[str, object]:

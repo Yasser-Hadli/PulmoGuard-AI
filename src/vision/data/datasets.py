@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from .preprocessing import index_dicoms, read_dicom, resize
-from .verification_masques import merge_masks
+from .annotations import merge_masks
+from .dicom import index_dicoms, read_dicom, resize
 
 
 def load_annotations(path: str | Path) -> dict[str, list[str]]:

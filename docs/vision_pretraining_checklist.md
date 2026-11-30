@@ -16,7 +16,7 @@ La commande suivante contrôle les prérequis sans instancier ResNet et sans
 lancer d'epoch :
 
 ```bash
-python -m src.vision.check_training_readiness
+python -m src.vision.validation.readiness
 ```
 
 Le résultat est écrit dans :

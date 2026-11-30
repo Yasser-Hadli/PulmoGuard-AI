@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.vision.verification_masques import decode_rle, merge_masks
+from src.vision.data.annotations import decode_rle, merge_masks
 
 
 def test_negative_rle_is_an_empty_binary_mask():

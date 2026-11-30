@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.vision.split_dataset import build_splits
+from src.vision.data.splits import build_splits
 
 
 def _annotation_rows(count: int = 40) -> pd.DataFrame:
