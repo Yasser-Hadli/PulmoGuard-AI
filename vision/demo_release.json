@@ -1,0 +1,14 @@
+{
+  "classification": {
+    "model": "V3B",
+    "threshold": 0.629054069519043,
+    "checkpoint": "models/classification/v3b/resnet18_best.pt"
+  },
+  "segmentation": "v1",
+  "examples": {
+    "Négatif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3655.1517875178.859880",
+    "Positif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3889.1517875179.989682",
+    "Petite zone détectée": "1.2.276.0.7230010.3.1.4.8323329.3745.1517875179.256119",
+    "Cas positif raté": "1.2.276.0.7230010.3.1.4.8323329.13861.1517875248.361182"
+  }
+}
