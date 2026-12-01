@@ -160,7 +160,9 @@ def save_checkpoint(
     )
 
 
-def save_history(history: list[dict[str, Any]], json_path: str | Path, figure_path: str | Path) -> None:
+def save_history(
+    history: list[dict[str, Any]], json_path: str | Path, figure_path: str | Path
+) -> None:
     json_destination = Path(json_path)
     figure_destination = Path(figure_path)
     json_destination.parent.mkdir(parents=True, exist_ok=True)
@@ -168,15 +170,47 @@ def save_history(history: list[dict[str, Any]], json_path: str | Path, figure_pa
     json_destination.write_text(json.dumps(history, indent=2), encoding="utf-8")
 
     epochs = [entry["epoch"] for entry in history]
-    figure, axes = plt.subplots(1, 2, figsize=(11, 4))
-    axes[0].plot(epochs, [entry["train"]["loss"] for entry in history], label="train")
-    axes[0].plot(epochs, [entry["validation"]["loss"] for entry in history], label="validation")
-    axes[0].set(xlabel="Epoch", ylabel="Loss", title="Binary cross-entropy")
-    axes[0].legend()
-    axes[1].plot(epochs, [entry["validation"]["roc_auc"] for entry in history], label="ROC-AUC")
-    axes[1].plot(epochs, [entry["validation"]["f1"] for entry in history], label="F1")
-    axes[1].set(xlabel="Epoch", ylabel="Score", title="Validation metrics")
-    axes[1].legend()
+    figure, axes = plt.subplots(2, 2, figsize=(12, 9))
+    axes[0, 0].plot(
+        epochs, [entry["train"]["loss"] for entry in history], label="train"
+    )
+    axes[0, 0].plot(
+        epochs,
+        [entry["validation"]["loss"] for entry in history],
+        label="validation",
+    )
+    axes[0, 0].set(xlabel="Époque", ylabel="Loss", title="Binary cross-entropy")
+    axes[0, 0].legend()
+    for metric, label in (("roc_auc", "ROC-AUC"), ("f1", "F1"), ("recall", "Recall")):
+        axes[0, 1].plot(
+            epochs,
+            [entry["validation"][metric] for entry in history],
+            label=label,
+        )
+    axes[0, 1].set(xlabel="Époque", ylabel="Score", title="Validation")
+    axes[0, 1].legend()
+    axes[1, 0].plot(
+        epochs,
+        [entry["train"]["roc_auc"] for entry in history],
+        label="train ROC-AUC",
+    )
+    axes[1, 0].plot(
+        epochs,
+        [entry["validation"]["roc_auc"] for entry in history],
+        label="validation ROC-AUC",
+    )
+    axes[1, 0].set(xlabel="Époque", ylabel="ROC-AUC", title="Écart train/validation")
+    axes[1, 0].legend()
+    learning_rates = [float(entry.get("learning_rate", 0.0)) for entry in history]
+    axes[1, 1].plot(epochs, learning_rates, label="learning rate")
+    axes[1, 1].set(xlabel="Époque", ylabel="Learning rate", title="Scheduler")
+    if all(value > 0 for value in learning_rates):
+        axes[1, 1].set_yscale("log")
+    axes[1, 1].legend()
+    for axis in axes.ravel():
+        axis.grid(alpha=0.2)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
     figure.tight_layout()
     figure.savefig(figure_destination, dpi=150)
     plt.close(figure)

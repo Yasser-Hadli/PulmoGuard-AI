@@ -53,3 +53,25 @@ python -m src.vision.pipelines.evaluate_classification \
 
 Les poids et résultats sont écrits dans `models/` et `artifacts/`, tous deux
 exclus du versionnement pour les fichiers générés.
+
+## Classification V2
+
+La configuration `configs/classification_v2.yaml` conserve ResNet18 afin de
+mesurer l'effet des changements de régularisation par rapport à la baseline.
+Elle ajoute :
+
+- augmentation modérée de luminosité, contraste, rotation, translation et zoom ;
+- dropout à `0.4` et weight decay à `0.001` ;
+- entraînement de la tête seule pendant trois époques, puis dégel du backbone ;
+- learning rate de fine-tuning distinct ;
+- scheduler `ReduceLROnPlateau` piloté par la validation loss ;
+- checkpoints séparés pour le meilleur ROC-AUC et la meilleure validation loss ;
+- historique avec loss, ROC-AUC, recall, écart train/validation et learning rate.
+
+Le code est préparé sans lancer automatiquement l'entraînement. La commande à
+utiliser ultérieurement est :
+
+```bash
+python -m src.vision.pipelines.train_classification \
+  --config configs/classification_v2.yaml
+```

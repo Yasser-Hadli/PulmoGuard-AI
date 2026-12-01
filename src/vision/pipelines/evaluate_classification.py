@@ -20,11 +20,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/classification.yaml")
     parser.add_argument("--checkpoint", default=None)
+    parser.add_argument("--threshold", type=float, default=None)
     parser.add_argument(
         "--output", default="artifacts/vision/classification/test_metrics.json"
     )
     args = parser.parse_args()
     config = load_classification_config(args.config)
+    threshold = args.threshold if args.threshold is not None else float(config.training["decision_threshold"])
+    if not 0 < threshold <= 1:
+        parser.error("--threshold must be in (0, 1]")
     checkpoint_path = args.checkpoint or config.outputs["checkpoint"]
     device = select_device()
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
@@ -55,13 +59,13 @@ def main() -> None:
         loaders.test,
         criterion,
         device,
-        threshold=float(config.training["decision_threshold"]),
+        threshold=threshold,
         show_progress=True,
         progress_description="Test",
     )
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    output.write_text(json.dumps({**metrics, "threshold": threshold, "checkpoint": checkpoint_path}, indent=2), encoding="utf-8")
     print(json.dumps(metrics, indent=2))
 
 

@@ -54,6 +54,7 @@ def build_classification_loaders(
     num_workers: int,
     seed: int,
     augment: bool = True,
+    augmentation: dict[str, object] | None = None,
 ) -> ClassificationLoaders:
     common = {
         "paths": paths,
@@ -63,7 +64,12 @@ def build_classification_loaders(
         "seed": seed,
     }
     train = make_loader(
-        "train", "classification", augment=augment, shuffle=True, **common
+        "train",
+        "classification",
+        augment=augment,
+        augmentation=augmentation,
+        shuffle=True,
+        **common,
     )
     validation = make_loader(
         "val", "classification", augment=False, shuffle=False, **common

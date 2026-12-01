@@ -1,0 +1,29 @@
+seed: 42
+model:
+  name: resnet18
+  pretrained: true
+  input_strategy: single_channel
+  dropout: 0.2
+  freeze_backbone: false
+data:
+  image_size: 384
+  batch_size: 16
+  num_workers: 0
+  augment: true
+  augmentation:
+    clahe:
+      probability: 0.30
+      clip_limit: 2.0
+      tile_size: 8
+training:
+  epochs: 20
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  monitor: roc_auc
+  decision_threshold: 0.5
+  use_amp: true
+outputs:
+  checkpoint: models/classification/v3b/resnet18_best.pt
+  history: artifacts/vision/classification/v3b/history.json
+  curves: artifacts/vision/classification/v3b/training_curves.png

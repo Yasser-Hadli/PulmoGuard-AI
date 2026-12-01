@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from ..config import VisionPaths
+from .augmentation import AugmentationSettings, augment_image_and_mask
 from .datasets import SegmentationDataset
 
 
@@ -22,6 +23,7 @@ class PulmoDataset(Dataset):
         paths: VisionPaths,
         size: int = 256,
         augment: bool = False,
+        augmentation: dict[str, object] | None = None,
         dicom_paths: dict[str, Path] | None = None,
         annotations: dict[str, list[str]] | None = None,
         splits: dict[str, pd.DataFrame] | None = None,
@@ -42,6 +44,21 @@ class PulmoDataset(Dataset):
         )
         self.task = task
         self.augment = augment
+        settings = dict(augmentation or {})
+        clahe = settings.pop("clahe", None)
+        self.augmentation = (
+            AugmentationSettings.from_mapping(settings) if settings else None
+        )
+        self.clahe = None
+        if self.augment and clahe is not None:
+            import cv2
+
+            self.clahe_probability = float(clahe["probability"])
+            clip_limit = float(clahe["clip_limit"])
+            tile_size = int(clahe["tile_size"])
+            if not 0 <= self.clahe_probability <= 1 or clip_limit <= 0 or tile_size < 1:
+                raise ValueError("Invalid CLAHE probability, clip limit or tile size")
+            self.clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(tile_size, tile_size))
         self.regression_targets: dict[str, float] | None = None
         if task == "regression":
             target_path = paths.artifacts_dir / "targets" / f"regression_targets_{split}.csv"
@@ -60,9 +77,17 @@ class PulmoDataset(Dataset):
         image = torch.from_numpy(np.ascontiguousarray(sample["image"])).float()
         mask = torch.from_numpy(np.ascontiguousarray(sample["mask"])).float()
         if self.augment:
-            gain = 0.95 + 0.10 * torch.rand(())
-            offset = -0.02 + 0.04 * torch.rand(())
-            image = (image * gain + offset).clamp(0, 1)
+            if self.clahe is not None and torch.rand(()) < self.clahe_probability:
+                pixels = (image[0].clamp(0, 1).numpy() * 255).round().astype(np.uint8)
+                image = torch.from_numpy(self.clahe.apply(pixels)).unsqueeze(0).float() / 255
+            if self.augmentation is None:
+                gain = 0.95 + 0.10 * torch.rand(())
+                offset = -0.02 + 0.04 * torch.rand(())
+                image = (image * gain + offset).clamp(0, 1)
+            else:
+                image, mask = augment_image_and_mask(
+                    image, mask, self.augmentation
+                )
 
         if self.task == "classification":
             label = self.base.rows.iloc[index].positive == "True"
@@ -93,8 +118,16 @@ def make_loader(
     num_workers: int = 0,
     seed: int = 42,
     augment: bool = False,
+    augmentation: dict[str, object] | None = None,
 ) -> DataLoader:
-    dataset = PulmoDataset(split, task, paths=paths, size=size, augment=augment)
+    dataset = PulmoDataset(
+        split,
+        task,
+        paths=paths,
+        size=size,
+        augment=augment,
+        augmentation=augmentation,
+    )
     if shuffle is None:
         shuffle = split == "train"
     generator = torch.Generator().manual_seed(seed)

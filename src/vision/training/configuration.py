@@ -48,7 +48,20 @@ def load_classification_config(path: str | Path) -> ClassificationConfig:
         raise ValueError("epochs must be positive")
     if int(raw["data"]["batch_size"]) <= 0:
         raise ValueError("batch_size must be positive")
+    freeze_epochs = int(raw["training"].get("freeze_backbone_epochs", 0))
+    if freeze_epochs < 0 or freeze_epochs >= int(raw["training"]["epochs"]):
+        raise ValueError("freeze_backbone_epochs must be in [0, epochs)")
+    if freeze_epochs and not bool(raw["model"].get("freeze_backbone", False)):
+        raise ValueError("freeze_backbone must be true when freeze epochs are requested")
     threshold = float(raw["training"]["decision_threshold"])
     if not 0 < threshold < 1:
         raise ValueError("decision_threshold must be between 0 and 1")
+    scheduler = raw["training"].get("scheduler")
+    if scheduler is not None:
+        if scheduler.get("name") != "reduce_on_plateau":
+            raise ValueError("Only the reduce_on_plateau scheduler is supported")
+        if not 0 < float(scheduler.get("factor", 0)) < 1:
+            raise ValueError("scheduler factor must be between 0 and 1")
+        if int(scheduler.get("patience", -1)) < 0:
+            raise ValueError("scheduler patience must be non-negative")
     return ClassificationConfig(raw=raw, source=source)

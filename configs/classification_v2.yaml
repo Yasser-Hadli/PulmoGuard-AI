@@ -1,0 +1,41 @@
+seed: 42
+model:
+  name: resnet18
+  pretrained: true
+  input_strategy: single_channel
+  dropout: 0.4
+  freeze_backbone: true
+data:
+  image_size: 256
+  batch_size: 16
+  num_workers: 0
+  augment: true
+  augmentation:
+    brightness: 0.10
+    contrast: 0.10
+    rotation_degrees: 5.0
+    translate_fraction: 0.03
+    scale_min: 0.95
+    scale_max: 1.05
+training:
+  epochs: 30
+  learning_rate: 0.0001
+  fine_tune_learning_rate: 0.00003
+  freeze_backbone_epochs: 3
+  weight_decay: 0.001
+  early_stopping_patience: 6
+  monitor: roc_auc
+  decision_threshold: 0.5
+  use_amp: true
+  scheduler:
+    name: reduce_on_plateau
+    monitor: loss
+    mode: min
+    factor: 0.5
+    patience: 2
+    min_lr: 0.000001
+outputs:
+  checkpoint: models/classification/v2/resnet18_best_auc.pt
+  checkpoint_loss: models/classification/v2/resnet18_best_loss.pt
+  history: artifacts/vision/classification/v2/history.json
+  curves: artifacts/vision/classification/v2/training_curves.png

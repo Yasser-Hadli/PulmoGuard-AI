@@ -50,9 +50,26 @@ class PneumothoraxClassifier(nn.Module):
 
         features = self.backbone.fc.in_features
         self.backbone.fc = nn.Sequential(nn.Dropout(dropout), nn.Linear(features, 1))
-        if freeze_backbone:
-            for name, parameter in self.backbone.named_parameters():
-                parameter.requires_grad = name.startswith("fc.")
+        self._backbone_frozen = False
+        self.set_backbone_trainable(not freeze_backbone)
+
+    @property
+    def backbone_frozen(self) -> bool:
+        return self._backbone_frozen
+
+    def set_backbone_trainable(self, trainable: bool) -> None:
+        """Freeze or unfreeze feature extraction while keeping the head trainable."""
+        for name, parameter in self.backbone.named_parameters():
+            parameter.requires_grad = trainable or name.startswith("fc.")
+        self._backbone_frozen = not trainable
+
+    def train(self, mode: bool = True) -> "PneumothoraxClassifier":
+        super().train(mode)
+        if mode and self._backbone_frozen:
+            for module in self.backbone.modules():
+                if isinstance(module, nn.BatchNorm2d):
+                    module.eval()
+        return self
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         if images.ndim != 4 or images.shape[1] != 1:
