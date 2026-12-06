@@ -9,13 +9,13 @@ import cv2
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn.functional as F
 
 from ..config import VisionPaths
 from ..data.dataloaders import make_loader
 from ..models.unet import build_unet
 from ..training.engine import select_device
-from .analyze_segmentation_thresholds import filtered_masks, summarize
+from ..validation.segmentation import filter_small_components, mask_surface_pct, segmentation_scores
+from .analyze_segmentation_thresholds import summarize
 
 
 GRID = 384
@@ -62,26 +62,16 @@ def main():
         for index, batch in enumerate(loader, 1):
             images = batch["image"].to(device)
             size = config["image_size"]
-            if size != GRID:
-                images = F.interpolate(images, (size, size), mode="bilinear", align_corners=False)
-            scores = model(images).sigmoid()
-            if size != GRID:
-                scores = F.interpolate(scores, (GRID, GRID), mode="bilinear", align_corners=False)
+            scores = segmentation_scores(model, images, size, GRID)
             for image_id, pred, label, shape in zip(
                 batch["ImageId"], scores.cpu().numpy()[:, 0] >= THRESHOLD,
                 batch["target"].numpy()[:, 0] >= .5, batch["original_shape"].tolist(),
             ):
-                mask = dict(filtered_masks(pred, (MIN_AREA,)))[MIN_AREA]
+                mask = filter_small_components(pred, MIN_AREA)
                 hit = int(np.count_nonzero(mask & label))
                 target, count = int(label.sum()), int(mask.sum())
-                # Preserve the same image footprint used by the centered resize.
-                scale = GRID / max(shape)
-                height, width = (max(1, round(dim * scale)) for dim in shape)
-                top, left = (GRID - height) // 2, (GRID - width) // 2
-                area = height * width
-                crop = np.s_[top:top + height, left:left + width]
-                predicted_pct = float(100 * mask[crop].sum() / area)
-                target_pct = float(100 * label[crop].sum() / area)
+                predicted_pct = mask_surface_pct(mask, shape)
+                target_pct = mask_surface_pct(label, shape)
                 rows.append({
                     "image_id": image_id, "target_pixels": target, "predicted_pixels": count,
                     "intersection": hit, "dice": 2 * hit / (target + count) if target + count else 1,

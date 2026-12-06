@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import argparse
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,8 @@ from ..data.datasets import load_annotations
 from ..data.dicom import index_dicoms, read_dicom, resize
 from ..models import build_classifier
 from ..models.unet import build_unet
+from ..validation.segmentation import filter_small_components, segmentation_scores
+from .train_regression import build_regressor
 
 
 def load_models(classification_path, segmentation_path=None):
@@ -35,14 +38,27 @@ def load_models(classification_path, segmentation_path=None):
 
 
 @torch.inference_mode()
-def predict(image, models):
+def predict(image, models, *, grid_size=None, threshold=0.5, minimum_pixels=0):
     classifier, size, segmenter, segmentation_size = models
     score = classifier(torch.from_numpy(resize(image, size))[None, None]).sigmoid().item()
     if segmenter is None:
         return score, None, None
-    display = resize(image, segmentation_size)
-    mask = segmenter(torch.from_numpy(display)[None, None]).sigmoid()[0, 0].numpy() >= 0.5
+    grid = grid_size or segmentation_size
+    display = resize(image, grid)
+    scores = segmentation_scores(segmenter, torch.from_numpy(display)[None, None], segmentation_size, grid)
+    mask = filter_small_components(scores[0, 0].numpy() >= threshold, minimum_pixels)
     return score, display, mask
+
+
+def load_surface_regressor(checkpoint_path):
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    return build_regressor(checkpoint).eval(), int(checkpoint["image_size"])
+
+
+@torch.inference_mode()
+def predict_surface(image, regressor):
+    model, size = regressor
+    return model(torch.from_numpy(resize(image, size))[None, None]).clamp(0, 100).item()
 
 
 def demo_examples(paths: VisionPaths, selection):
@@ -79,25 +95,29 @@ def main():
     directory.mkdir(exist_ok=True, parents=True)
     examples = demo_examples(paths, selection)
     (directory / "examples.json").write_text(json.dumps(examples, indent=2, ensure_ascii=False))
-    segments = paths.artifacts_dir / "segmentation" / "comparison.json"
-    if segments.exists():
+    release_file = Path(__file__).resolve().parents[3] / "vision" / "demo_release.json"
+    if release_file.exists():
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
-        winner = json.loads(segments.read_text())["winner"]
+        release_config = json.loads(release_file.read_text())
+        segmentation = release_config["segmentation"]
         if args.release:
             release = VisionPaths.from_env().artifacts_dir / "demo" / "release.json"
             release.write_text(json.dumps({
-                "classification": selection, "segmentation": winner, "examples": examples,
+                **release_config, "classification": selection, "examples": examples,
             }, indent=2, ensure_ascii=False))
-        models = load_models(selection["checkpoint"], f"models/segmentation/{winner}/unet_best.pt")
+        models = load_models(selection["checkpoint"], segmentation["checkpoint"])
         files = index_dicoms(paths.dicom_dir)
         annotations = load_annotations(paths.annotations_csv)
         figure, axes = plt.subplots(2, len(examples), figsize=(12, 6))
         for column, (label, image_id) in enumerate(examples.items()):
             image, shape = read_dicom(files[image_id])
-            score, display, mask = predict(image, models)
+            score, display, mask = predict(
+                image, models, grid_size=segmentation["grid_size"],
+                threshold=segmentation["threshold"], minimum_pixels=segmentation["minimum_pixels"],
+            )
             target = resize(merge_masks(annotations[image_id], shape), mask.shape[-1], mask=True).astype(bool)
             axes[0, column].imshow(overlay(display, target, color=(1, .55, .15)))
             axes[0, column].set_title(label, fontsize=9)

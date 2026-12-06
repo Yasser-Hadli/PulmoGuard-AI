@@ -4,7 +4,17 @@
     "threshold": 0.629054069519043,
     "checkpoint": "models/classification/v3b/resnet18_best.pt"
   },
-  "segmentation": "v1",
+  "segmentation": {
+    "model": "V4",
+    "checkpoint": "models/segmentation/v4/unet_best.pt",
+    "grid_size": 384,
+    "threshold": 0.30,
+    "minimum_pixels": 128
+  },
+  "regression": {
+    "model": "V2",
+    "checkpoint": "models/regression/v2/resnet18_best.pt"
+  },
   "examples": {
     "Négatif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3655.1517875178.859880",
     "Positif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3889.1517875179.989682",
