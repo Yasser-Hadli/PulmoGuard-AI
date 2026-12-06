@@ -14,7 +14,7 @@ from ..data.annotations import merge_masks
 from ..data.datasets import load_annotations
 from ..data.dicom import index_dicoms, read_dicom, resize
 from ..models import build_classifier
-from ..models.unet import UNet
+from ..models.unet import build_unet
 
 
 def load_models(classification_path, segmentation_path=None):
@@ -28,7 +28,7 @@ def load_models(classification_path, segmentation_path=None):
     if segmentation_path is not None:
         result = torch.load(segmentation_path, map_location="cpu", weights_only=True)
         size = result["config"]["image_size"]
-        segmenter = UNet(result["config"]["width"])
+        segmenter = build_unet(result["config"])
         segmenter.load_state_dict(result["model_state_dict"])
         segmenter.eval()
     return classifier.eval(), config["data"]["image_size"], segmenter, size

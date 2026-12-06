@@ -16,15 +16,23 @@ import yaml
 
 from ..config import VisionPaths
 from ..data.dataloaders import make_loader
-from ..models.unet import UNet
+from ..models.unet import build_unet
 from ..training.engine import select_device, set_reproducible_seed
 
 
-def segmentation_loss(logits, masks):
+def segmentation_loss(logits, masks, *, tversky_alpha=None):
     probabilities = logits.sigmoid().flatten(1)
     labels = masks.flatten(1)
-    overlap = 2 * (probabilities * labels).sum(1) + 1
-    volume = probabilities.sum(1) + labels.sum(1) + 1
+    true_positive = (probabilities * labels).sum(1)
+    if tversky_alpha is None:
+        overlap = 2 * true_positive + 1
+        volume = probabilities.sum(1) + labels.sum(1) + 1
+    else:
+        false_positive = (probabilities * (1 - labels)).sum(1)
+        false_negative = ((1 - probabilities) * labels).sum(1)
+        # Smoothing 0.5 recovers the baseline Dice when alpha is 0.5.
+        overlap = true_positive + 0.5
+        volume = overlap + tversky_alpha * false_positive + (1 - tversky_alpha) * false_negative
     return F.binary_cross_entropy_with_logits(logits, masks) + 1 - (overlap / volume).mean()
 
 
@@ -78,6 +86,9 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text())
+    alpha = config.get("tversky_alpha")
+    if alpha is not None and not (isinstance(alpha, (int, float)) and 0 < alpha < 1):
+        parser.error("tversky_alpha must be a number strictly between 0 and 1")
     paths = VisionPaths.from_env()
     paths.require_inputs()
     output = paths.artifacts_dir / "segmentation" / config["output_name"]
@@ -86,8 +97,10 @@ def main():
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state_path = output / "training_state.pt"
     device = select_device()
+    loss_name = "BCE + Dice" if alpha is None else f"BCE + Tversky (FP={alpha:.2f}, FN={1-alpha:.2f})"
+    print(f"{config['output_name'].upper()} · {device.type} · {loss_name}", flush=True)
     set_reproducible_seed(config["seed"])
-    model = UNet(config["width"]).to(device)
+    model = build_unet(config, initialize=not state_path.exists()).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
     loader_options = {"paths": paths, "batch_size": config["batch_size"], "seed": config["seed"]}
     training = make_loader("train", "segmentation", size=config["image_size"], augment=True, **loader_options)
@@ -111,7 +124,7 @@ def main():
         for index, batch in enumerate(training, 1):
             images, masks = batch["image"].to(device), batch["target"].to(device)
             optimizer.zero_grad(set_to_none=True)
-            loss = segmentation_loss(model(images), masks)
+            loss = segmentation_loss(model(images), masks, tversky_alpha=alpha)
             loss.backward()
             optimizer.step()
             total += float(loss.detach()) * len(images)
