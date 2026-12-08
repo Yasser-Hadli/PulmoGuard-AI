@@ -1,0 +1,14 @@
+.venv
+.venv-1
+.git
+__pycache__
+*.pyc
+.DS_Store
+data/raw
+data/processed
+data/rag/raw
+data/rag/extracted
+data/rag/chunks
+models
+notebooks
+reports
