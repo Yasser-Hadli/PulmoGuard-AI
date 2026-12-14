@@ -37,4 +37,4 @@ Les noms des objets Git historiques ont été recherchés pour les DICOM, `.env`
 
 Les services nécessitent leur configuration et leurs ressources externes. Les chemins de sortie des nouveaux modèles Anas sont distincts des checkpoints V1–V4 existants. Les checkpoints des deux familles de segmentation ont des architectures et formats propres : utiliser le pipeline correspondant.
 
-L’état des branches et de la publication est vérifié après les commits d’intégration ; consulter `git status -sb`, `git log --graph` et les références distantes pour l’état courant.
+Après validation, `dev` puis `main` ont été avancées par fast-forward et publiées au commit `cbfa2b7` (« Harden integration environment and document validation »). À cette étape, `dev`, `main`, `origin/dev` et `origin/main` pointaient toutes sur ce commit. Après `git fetch origin`, les vérifications `git merge-base --is-ancestor` de `origin/SAIF`, `origin/SAIF-RAG`, `origin/anas/segmentation-unet` et `origin/dev` dans `origin/main` ont toutes renvoyé 0. La suite complète a été relancée sur `dev` : 65 tests et 7 sous-tests réussis. Un commit documentaire ultérieur consigne ces résultats.
