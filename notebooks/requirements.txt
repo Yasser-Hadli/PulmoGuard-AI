@@ -1,0 +1,4 @@
+-r ../vision/requirements.txt
+ipykernel>=6,<8
+jupyterlab>=4,<5
+python-dotenv>=1,<2

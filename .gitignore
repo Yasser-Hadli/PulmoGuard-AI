@@ -1,27 +1,35 @@
-
-# Données médicales
+# Medical data
 Dataset/
 splits/
+data/vision/
 *.dcm
 *.zip
 
-# Environnement Python
+# Python environment
 .venv/
+.venv-*/
 venv/
 __pycache__/
-*.pyc
+*.py[cod]
 
-# Secrets et configuration locale
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
 
-# Poids des modèles
+# Model weights
 *.pt
 *.pth
 *.h5
 *.ckpt
 *.onnx
 
-# Fichiers temporaires
+# Generated artifacts
+artifacts/
+
+# Temporary files and caches
 .ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.coverage
+.DS_Store

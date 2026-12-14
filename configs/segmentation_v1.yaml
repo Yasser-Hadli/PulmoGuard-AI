@@ -1,0 +1,9 @@
+seed: 42
+image_size: 256
+evaluation_size: 384
+batch_size: 8
+width: 16
+learning_rate: 0.0003
+epochs: 12
+patience: 4
+output_name: v1

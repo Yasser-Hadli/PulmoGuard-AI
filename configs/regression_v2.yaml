@@ -1,0 +1,9 @@
+source_checkpoint: models/regression/v1/resnet18_best.pt
+seed: 42
+batch_size: 16
+learning_rate: 0.0003
+layer4_learning_rate: 0.00003
+epochs: 12
+patience: 4
+huber_delta_pp: 1.0
+output_name: v2

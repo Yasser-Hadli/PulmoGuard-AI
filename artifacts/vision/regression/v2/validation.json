@@ -1,0 +1,14 @@
+{
+  "epoch": 3,
+  "split": "val",
+  "small_cutoff_pct": 0.49991607666015603,
+  "mae_pp": 0.25336407019589785,
+  "mae_positive_pp": 0.8079282145227203,
+  "mae_negative_pp": 0.09421664292525823,
+  "mae_small_pp": 0.31202612162932103,
+  "bias_positive_pp": -0.5954041001530421,
+  "balanced_mae_pp": 0.4510724287239893,
+  "positive_images": 357,
+  "negative_images": 1244,
+  "small_positive_images": 115
+}

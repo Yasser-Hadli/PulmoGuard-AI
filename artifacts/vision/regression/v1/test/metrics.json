@@ -1,0 +1,37 @@
+{
+  "split": "test",
+  "checkpoint": "models/regression/v1/resnet18_best.pt",
+  "epoch": 1,
+  "small_cutoff_pct": 0.49991607666015603,
+  "unet_checkpoint": "models/segmentation/v4/unet_best.pt",
+  "unet_threshold": 0.3,
+  "unet_min_component_pixels": 128,
+  "metrics": {
+    "mae_pp": 0.2662074056020316,
+    "mae_positive_pp": 0.9897666480287868,
+    "mae_negative_pp": 0.05872897223146804,
+    "mae_small_pp": 0.25357922981290715,
+    "bias_positive_pp": -0.8505612596170324,
+    "balanced_mae_pp": 0.5242478101301274,
+    "positive_images": 357,
+    "negative_images": 1245,
+    "small_positive_images": 115
+  },
+  "groups": {
+    "positive": {
+      "images": 357,
+      "regression_mae_pp": 0.9897666480287868,
+      "unet_mae_pp": 1.0226817209699093
+    },
+    "negative": {
+      "images": 1245,
+      "regression_mae_pp": 0.05872897223146804,
+      "unet_mae_pp": 0.41836181531682287
+    },
+    "small": {
+      "images": 115,
+      "regression_mae_pp": 0.25357922981290715,
+      "unet_mae_pp": 0.7692870540895325
+    }
+  }
+}

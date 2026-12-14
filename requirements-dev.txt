@@ -1,0 +1,3 @@
+-r rag/requirements.txt
+-r vision/requirements.txt
+pytest>=8,<10
