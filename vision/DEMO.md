@@ -1,4 +1,4 @@
-# Démonstration vision PulmoGuard
+    # Démonstration vision PulmoGuard
 
 Depuis la racine, installer les dépendances dans l’environnement vision et lancer
 Streamlit en local. Remplacer le chemin du dataset par le dossier qui contient
@@ -14,7 +14,17 @@ export VISION_DATASET_DIR=/chemin/vers/pulmoguard-vision
 Le fichier `vision/demo_release.json` fixe les checkpoints et leurs réglages.
 La démo affiche la classification V3B (seuil 0,6291), la segmentation U-Net V4
 (seuil 0,30, filtre 128 pixels sur la grille 384 × 384) et la surface estimée par
-le régresseur V2. La surface du masque est affichée séparément.
+le régresseur V2. Dans la barre latérale, choisir les classifieurs V1, V2, V3A,
+V3B, V4 ou V5, les U-Net V1 à V6 et les régresseurs V1 ou V2 à comparer sur la même
+radio. Chaque classifieur affiche la décision à son seuil de validation. La surface du masque est
+affichée séparément pour chaque U-Net. L’option « Même seuil pour les U-Net »
+applique le seuil 0,50 sans filtre à toutes les versions sur la même grille.
+
+L'option **Jeu de test** charge les radios de la partition interne depuis
+`artifacts/vision/splits/test.csv`. On peut les filtrer par annotation, puis
+choisir la radio à analyser. Les résultats sont affichés dans l’ordre
+classification, segmentation et régression. Si le CSV est absent, préparer les
+partitions avec `python -m src.vision.pipelines.prepare_data --skip-regression-targets`.
 
 Présenter d’abord le négatif et le positif bien classés. Comparer ensuite le
 masque prédit et la référence sur la petite zone. Terminer par le positif raté

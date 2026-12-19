@@ -7,11 +7,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
 from ..config import VisionPaths
 from .augmentation import AugmentationSettings, augment_image_and_mask
-from .datasets import SegmentationDataset
+from .datasets import SegmentationDataset, load_splits
+from .dicom import resize
 
 
 class PulmoDataset(Dataset):
@@ -107,6 +109,80 @@ class PulmoDataset(Dataset):
         }
 
 
+class ExportedVisionTrain(Dataset):
+    """Read frozen training variants in the order of the original train split."""
+
+    def __init__(self, manifest: Path, paths: VisionPaths, size: int, task: str) -> None:
+        self.root = manifest.parent
+        self.size = size
+        rows = pd.read_csv(manifest, dtype=str)
+        required = {"ImageId", "split", "positive", "image_path"}
+        if task == "segmentation":
+            required.add("mask_path")
+        if not required.issubset(rows.columns) or rows[list(required)].isna().any().any():
+            raise ValueError("Invalid exported training manifest")
+        if rows.ImageId.duplicated().any() or not rows.split.eq("train").all():
+            raise ValueError("The exported manifest must contain unique train images")
+        train = load_splits(paths.splits_dir)["train"].set_index("ImageId")
+        source_column = "source_image_id" if "source_image_id" in rows else "ImageId"
+        if set(rows[source_column]) != set(train.index):
+            raise ValueError("The exported manifest must match the original train split")
+        if not rows.positive.eq(rows[source_column].map(train.positive)).all():
+            raise ValueError("Exported labels differ from the original train split")
+        if source_column == "source_image_id":
+            self.rows = self._order_pairs(rows, train.index)
+        else:
+            self.rows = rows.set_index("ImageId").loc[train.index]
+        self.images = self._resolve_files("image_path")
+        self.masks = self._resolve_files("mask_path") if task == "segmentation" else None
+
+    def _resolve_files(self, column: str) -> list[Path]:
+        files = [(self.root / path).resolve() for path in self.rows[column]]
+        if len(set(files)) != len(files) or any(
+            not path.is_relative_to(self.root) or not path.is_file() for path in files
+        ):
+            raise ValueError(f"{column} must contain unique files inside the dataset")
+        return files
+
+    @staticmethod
+    def _order_pairs(rows: pd.DataFrame, source_ids: pd.Index) -> pd.DataFrame:
+        if "variant" not in rows:
+            raise ValueError("Paired exported manifests must name each variant")
+        keys = ["source_image_id", "variant"]
+        expected = pd.MultiIndex.from_product(
+            [source_ids, ["clahe", "clahe_rotation"]], names=keys
+        )
+        pairs = rows.set_index(keys)
+        if not pairs.index.is_unique or set(pairs.index) != set(expected):
+            raise ValueError("Expected one CLAHE image and one rotated CLAHE image per train source")
+        return pairs.loc[expected].set_index("ImageId")
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def __getitem__(self, index: int) -> dict[str, object]:
+        with Image.open(self.images[index]) as image:
+            if image.mode != "L":
+                raise ValueError(f"Expected a grayscale PNG: {self.images[index]}")
+            pixels = np.asarray(image, dtype=np.float32) / 255.0
+        positive = self.rows.positive.iloc[index] == "True"
+        if self.masks is None:
+            target = torch.tensor(float(positive))
+        else:
+            with Image.open(self.masks[index]) as image:
+                mask = np.asarray(image)
+            foreground = mask == 255
+            if mask.shape != pixels.shape or ((mask != 0) & ~foreground).any() or bool(foreground.any()) != positive:
+                raise ValueError(f"Invalid binary mask or label mismatch: {self.masks[index]}")
+            target = torch.from_numpy(resize(foreground, self.size, mask=True)[None, ...]).float()
+        return {
+            "ImageId": self.rows.index[index],
+            "image": torch.from_numpy(resize(pixels, self.size)[None, ...]),
+            "target": target,
+            "original_shape": torch.tensor(pixels.shape, dtype=torch.int64),
+        }
+
+
 def make_loader(
     split: str,
     task: str,
@@ -119,15 +195,16 @@ def make_loader(
     seed: int = 42,
     augment: bool = False,
     augmentation: dict[str, object] | None = None,
+    train_manifest: Path | None = None,
 ) -> DataLoader:
-    dataset = PulmoDataset(
-        split,
-        task,
-        paths=paths,
-        size=size,
-        augment=augment,
-        augmentation=augmentation,
-    )
+    if train_manifest is None:
+        dataset = PulmoDataset(
+            split, task, paths=paths, size=size, augment=augment, augmentation=augmentation
+        )
+    else:
+        if split != "train" or task not in {"classification", "segmentation"} or augment or augmentation:
+            raise ValueError("An exported manifest requires classification or segmentation train without augmentation")
+        dataset = ExportedVisionTrain(train_manifest.resolve(), paths, size, task)
     if shuffle is None:
         shuffle = split == "train"
     generator = torch.Generator().manual_seed(seed)

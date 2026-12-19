@@ -36,8 +36,12 @@ def main() -> None:
     set_reproducible_seed(config.seed)
     paths = VisionPaths.from_env()
     paths.require_inputs()
+    manifest_value = config.data.get("train_manifest")
+    train_manifest = paths.dataset_dir / Path(manifest_value).expanduser() if manifest_value else None
 
     print("Chargement des partitions et préparation des DataLoaders...", flush=True)
+    if train_manifest is not None:
+        print(f"Train PNG : {train_manifest.resolve()} · augmentation en ligne désactivée", flush=True)
     loaders = build_classification_loaders(
         paths,
         batch_size=int(config.data["batch_size"]),
@@ -46,6 +50,7 @@ def main() -> None:
         seed=config.seed,
         augment=bool(config.data["augment"]),
         augmentation=config.data.get("augmentation"),
+        train_manifest=train_manifest,
     )
     print("Initialisation du modèle ResNet18...", flush=True)
     model = build_classifier(

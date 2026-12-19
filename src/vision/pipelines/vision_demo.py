@@ -21,33 +21,51 @@ from .train_regression import build_regressor
 
 
 def load_models(classification_path, segmentation_path=None):
+    classifier, size = load_classifier(classification_path)
+    segmenter, segmentation_size = load_segmenter(segmentation_path) if segmentation_path is not None else (None, None)
+    return classifier, size, segmenter, segmentation_size
+
+
+def load_classifier(classification_path):
     result = torch.load(classification_path, map_location="cpu", weights_only=True)
     config = result["config"]
     classifier = build_classifier(config["model"]["name"], pretrained=False,
                                   input_strategy=config["model"]["input_strategy"],
                                   dropout=config["model"]["dropout"], freeze_backbone=False)
     classifier.load_state_dict(result["model_state_dict"])
-    segmenter = size = None
-    if segmentation_path is not None:
-        result = torch.load(segmentation_path, map_location="cpu", weights_only=True)
-        size = result["config"]["image_size"]
-        segmenter = build_unet(result["config"])
-        segmenter.load_state_dict(result["model_state_dict"])
-        segmenter.eval()
-    return classifier.eval(), config["data"]["image_size"], segmenter, size
+    return classifier.eval(), config["data"]["image_size"]
+
+
+def load_segmenter(segmentation_path):
+    result = torch.load(segmentation_path, map_location="cpu", weights_only=True)
+    model = build_unet(result["config"])
+    model.load_state_dict(result["model_state_dict"])
+    return model.eval(), result["config"]["image_size"]
 
 
 @torch.inference_mode()
 def predict(image, models, *, grid_size=None, threshold=0.5, minimum_pixels=0):
     classifier, size, segmenter, segmentation_size = models
-    score = classifier(torch.from_numpy(resize(image, size))[None, None]).sigmoid().item()
+    score = predict_classification(image, (classifier, size))
     if segmenter is None:
         return score, None, None
-    grid = grid_size or segmentation_size
-    display = resize(image, grid)
-    scores = segmentation_scores(segmenter, torch.from_numpy(display)[None, None], segmentation_size, grid)
-    mask = filter_small_components(scores[0, 0].numpy() >= threshold, minimum_pixels)
+    display = resize(image, grid_size or segmentation_size)
+    mask = predict_mask(display, (segmenter, segmentation_size), threshold, minimum_pixels)
     return score, display, mask
+
+
+@torch.inference_mode()
+def predict_classification(image, classifier):
+    model, size = classifier
+    return model(torch.from_numpy(resize(image, size))[None, None]).sigmoid().item()
+
+
+@torch.inference_mode()
+def predict_mask(display, segmenter, threshold, minimum_pixels):
+    model, size = segmenter
+    scores = segmentation_scores(model, torch.from_numpy(display)[None, None], size, display.shape[0])
+    mask = filter_small_components(scores[0, 0].numpy() >= threshold, minimum_pixels)
+    return mask
 
 
 def load_surface_regressor(checkpoint_path):

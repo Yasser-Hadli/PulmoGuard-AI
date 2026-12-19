@@ -4,6 +4,13 @@
     "threshold": 0.629054069519043,
     "checkpoint": "models/classification/v3b/resnet18_best.pt"
   },
+  "classification_alternatives": [
+    {"model": "V1", "checkpoint": "models/classification/resnet18_best.pt", "threshold": 0.4648640155792236},
+    {"model": "V2", "checkpoint": "models/classification/v2/resnet18_best_auc.pt", "threshold": 0.7395004630088806},
+    {"model": "V3A", "checkpoint": "models/classification/v3a/resnet18_best.pt", "threshold": 0.1266332268714904},
+    {"model": "V4", "checkpoint": "models/classification/v4/resnet18_best.pt", "threshold": 0.1634145677089691},
+    {"model": "V5", "checkpoint": "models/classification/v5/resnet18_best.pt", "threshold": 0.17849886417388916}
+  ],
   "segmentation": {
     "model": "V4",
     "checkpoint": "models/segmentation/v4/unet_best.pt",
@@ -15,6 +22,16 @@
     "model": "V2",
     "checkpoint": "models/regression/v2/resnet18_best.pt"
   },
+  "segmentation_alternatives": [
+    {"model": "V1", "checkpoint": "models/segmentation/v1/unet_best.pt", "threshold": 0.50, "minimum_pixels": 0},
+    {"model": "V2", "checkpoint": "models/segmentation/v2/unet_best.pt", "threshold": 0.50, "minimum_pixels": 0},
+    {"model": "V3", "checkpoint": "models/segmentation/v3/unet_best.pt", "threshold": 0.50, "minimum_pixels": 0},
+    {"model": "V5", "checkpoint": "models/segmentation/v5/unet_best.pt", "threshold": 0.30, "minimum_pixels": 128},
+    {"model": "V6", "checkpoint": "models/segmentation/v6/unet_best.pt", "threshold": 0.30, "minimum_pixels": 128}
+  ],
+  "regression_alternatives": [
+    {"model": "V1", "checkpoint": "models/regression/v1/resnet18_best.pt"}
+  ],
   "examples": {
     "Négatif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3655.1517875178.859880",
     "Positif bien classé": "1.2.276.0.7230010.3.1.4.8323329.3889.1517875179.989682",

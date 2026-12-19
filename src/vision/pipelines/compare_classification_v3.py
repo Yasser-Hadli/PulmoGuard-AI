@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,12 @@ from ..data.datasets import load_annotations
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    variants = parser.add_mutually_exclusive_group()
+    for version in ("v4", "v5"):
+        variants.add_argument(f"--v3b-{version}", dest="against", action="store_const", const=version,
+                              help=f"Compare V3B and {version.upper()} without updating the release selection")
+    args = parser.parse_args()
     paths = VisionPaths.from_env()
     root = paths.artifacts_dir / "classification"
     validation = pd.read_csv(paths.splits_dir / "val.csv").set_index("ImageId")
@@ -33,8 +39,12 @@ def main() -> None:
     recall_rows = []
     ranking = {}
     selections = {}
-    for name, directory in (("V1", root), ("V2", root / "v2"),
-                            ("V3A", root / "v3a"), ("V3B", root / "v3b")):
+    versions = (("V1", root), ("V2", root / "v2"), ("V3A", root / "v3a"), ("V3B", root / "v3b"))
+    if args.against:
+        baseline = json.loads((root / "v3b" / "threshold_analysis" / "selected_threshold.json").read_text())
+        budget = int(baseline["selected"]["false_positive"])
+        versions = (("V3B", root / "v3b"), (args.against.upper(), root / args.against))
+    for name, directory in versions:
         analysis = directory / "threshold_analysis"
         frame = pd.read_csv(analysis / "validation_predictions.csv").set_index("ImageId")
         if not frame.index.is_unique or set(frame.index) != set(validation.index):
@@ -47,7 +57,9 @@ def main() -> None:
         history = json.loads((directory / "history.json").read_text())
         epoch = report["checkpoint_epoch"]
         loss = next(item["validation"]["loss"] for item in history if item["epoch"] == epoch)
-        f1 = report["selected"]["f1"]
+        metrics = pd.read_csv(analysis / "threshold_metrics.csv")
+        grid = np.round(np.arange(0.05, 0.951, 0.01), 2)
+        f1 = metrics.loc[metrics.threshold.isin(grid), "f1"].max()
         auc = roc_auc_score(labels, scores)
         ap = average_precision_score(labels, scores)
         fpr, tpr, thresholds = roc_curve(labels, scores, drop_intermediate=False)
@@ -76,14 +88,15 @@ def main() -> None:
         }
 
     winner = max(ranking, key=ranking.__getitem__)
-    (root / "v3_selection.json").write_text(
-        json.dumps({"model": winner, **selections[winner]}, indent=2),
-        encoding="utf-8",
-    )
+    if not args.against:
+        (root / "v3_selection.json").write_text(
+            json.dumps({"model": winner, **selections[winner]}, indent=2),
+            encoding="utf-8",
+        )
     text = "\n".join([
         "# Comparaison des classifieurs sur la validation",
         "",
-        f"Les quatre modèles ont été comparés sur les mêmes {positives + negatives} images "
+        f"Les {len(versions)} modèles ont été comparés sur les mêmes {positives + negatives} images "
         f"({positives} positives et {negatives} négatives).",
         "",
         "| Modèle | Époque | ROC-AUC | Average precision | Val loss | Meilleur F1 sur la grille |",
@@ -107,7 +120,7 @@ def main() -> None:
         *recall_rows,
         "",
     ])
-    destination = root / "v3_comparison.md"
+    destination = root / (f"v3b_vs_{args.against}.md" if args.against else "v3_comparison.md")
     destination.write_text(text, encoding="utf-8")
     print(text, flush=True)
 

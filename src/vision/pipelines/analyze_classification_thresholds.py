@@ -272,6 +272,10 @@ def main() -> None:
         default=None,
         help="Optional recall constraint; selects the most specific eligible threshold.",
     )
+    parser.add_argument(
+        "--observed-thresholds", action="store_true",
+        help="Include observed validation scores as candidates alongside the default grid.",
+    )
     args = parser.parse_args()
 
     config = load_classification_config(args.config)
@@ -307,6 +311,10 @@ def main() -> None:
     predictions.to_csv(output_dir / "validation_predictions.csv", index=False)
 
     thresholds = np.round(np.arange(0.05, 0.951, 0.01), 2)
+    if args.observed_thresholds:
+        observed = predictions.probability.to_numpy()
+        observed = observed[(observed > 0) & (observed < 1)]
+        thresholds = np.union1d(thresholds, observed)
     table = build_threshold_table(
         predictions.label,
         predictions.probability,
