@@ -1,0 +1,23 @@
+# Segmentation V9 : V7a2 avec une perte corrigée contre l'effondrement.
+# Même dataset (manifest_v7a.csv : 29 888 images, 22 % de malades), même modèle et même lr que V7a2.
+# Changements par rapport à V7a2 :
+#   dice_on: positives -> le terme Dice ne compte que les radios malades du lot (BCE sur toutes)
+#   evals_per_epoch: 2 -> validation au milieu et à la fin de chaque époque
+#   patience: 10 validations = 5 époques (comme avant)
+# Critères (validation, seuil 0,30, zones >= 128 px) : pas d'effondrement,
+#   Dice malades >= 0,456 ou proche, fausses alertes <= 573.
+seed: 42
+image_size: 256
+evaluation_size: 384
+batch_size: 8
+width: 16
+learning_rate: 0.0001
+epochs: 20
+patience: 10
+evals_per_epoch: 2
+dice_on: positives
+encoder: resnet18
+pretrained: true
+train_manifest: augmented_v7/manifest_v7a.csv
+output_name: v9
+num_workers: 6

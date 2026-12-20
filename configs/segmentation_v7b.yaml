@@ -1,0 +1,17 @@
+# Recette V7a avec plus de malades (configs/augmentation_v7.yaml).
+# V7b : malades original + 6 copies, saines original + 3 copies = 34 883 images, 33 % de malades.
+# Seul changement par rapport à V7a : 4 995 copies malades supplémentaires (copies 4 à 6).
+# learning_rate 0,0003 -> 0,0001 : V7a s'est effondrée (aucune zone prédite) dès l'époque 2 à 0,0003.
+seed: 42
+image_size: 256
+evaluation_size: 384
+batch_size: 8
+width: 16
+learning_rate: 0.0001
+epochs: 20
+patience: 5
+encoder: resnet18
+pretrained: true
+train_manifest: augmented_v7/manifest_v7b.csv
+output_name: v7b
+num_workers: 6

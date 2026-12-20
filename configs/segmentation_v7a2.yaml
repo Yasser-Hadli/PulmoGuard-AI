@@ -1,0 +1,17 @@
+# Recette V4, entraînée sur le train agrandi (configs/augmentation_v7.yaml).
+# V7a : original + 3 copies pour chaque radio = 29 888 images, 22 % de malades.
+# Changements par rapport à V4 : dataset d'entraînement, epochs 12 -> 20, patience 4 -> 5, chargement sur 6 processus.
+# V7a2 : relance de V7a avec learning_rate 0,0001 (la 1re V7a s'est effondrée à 0,0003 dès l'époque 2).
+seed: 42
+image_size: 256
+evaluation_size: 384
+batch_size: 8
+width: 16
+learning_rate: 0.0001
+epochs: 20
+patience: 5
+encoder: resnet18
+pretrained: true
+train_manifest: augmented_v7/manifest_v7a.csv
+output_name: v7a2
+num_workers: 6
