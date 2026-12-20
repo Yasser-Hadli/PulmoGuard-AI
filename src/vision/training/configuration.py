@@ -56,6 +56,8 @@ def load_classification_config(path: str | Path) -> ClassificationConfig:
     threshold = float(raw["training"]["decision_threshold"])
     if not 0 < threshold < 1:
         raise ValueError("decision_threshold must be between 0 and 1")
+    if not 0 <= float(raw["training"].get("label_smoothing", 0.0)) < 0.5:
+        raise ValueError("label_smoothing must be in [0, 0.5)")
     scheduler = raw["training"].get("scheduler")
     if scheduler is not None:
         if scheduler.get("name") != "reduce_on_plateau":
