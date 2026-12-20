@@ -1,12 +1,18 @@
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 
 from .pipeline import RAGPipeline
+from .document_graph import DocumentRequest, build_document_graph
 from .schemas import AskRequest, IngestRequest, SearchRequest
 
 
 app = FastAPI(title="PulmoGuard AI RAG API", version="0.1.0")
 pipeline = RAGPipeline()
+document_graph = build_document_graph(
+    pipeline.query_agent, pipeline.rag_tool, pipeline.answer_agent,
+    pipeline.settings.metadata_file, pipeline.settings.extracted_dir,
+)
 
 
 @app.on_event("startup")
@@ -101,6 +107,15 @@ def ask(request: AskRequest) -> dict:
         return pipeline.ask(request)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"RAG failed: {exc}") from exc
+
+
+@app.post("/graph/ask")
+def graph_ask(request: DocumentRequest) -> dict:
+    try:
+        state = document_graph.invoke({"request": request})
+    except (httpx.HTTPError, RuntimeError) as exc:
+        raise HTTPException(status_code=502, detail="Un service du parcours documentaire est indisponible.") from exc
+    return {**state["result"], "trace": state["trace"]}
 
 
 @app.post("/ask/stream")

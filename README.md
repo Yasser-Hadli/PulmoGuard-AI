@@ -94,6 +94,10 @@ Le régresseur utilise un ResNet18 dont la tête prédit directement la part de 
 
 Le RAG indexe huit PDF BTS 2023 sur les maladies pleurales et le pneumothorax. Les documents sont extraits avec Docling, puis recherchés dans Qdrant avec une combinaison de similarité sémantique BGE-M3 et de recherche lexicale BM25. La fusion des résultats, le reclassement Jina et la sélection des passages précèdent la génération d’une réponse citée avec Ollama. Les services sont lancés via Docker Compose. [Démarrage et commandes du RAG](README_RAG.md) · [Architecture RAG](docs/rag_architecture.md)
 
+## Architecture agentique
+
+[Workflow LangGraph, agents, prompts et configuration MCP](README_AGENTIC.md)
+
 ## Organisation et reproduction
 
 - `configs/` contient les réglages par version. Les points d’entrée d’entraînement sont `train_classification`, `train_segmentation` et `train_regression` dans `src.vision.pipelines`. Chaque module accepte `--config`.

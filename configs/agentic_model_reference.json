@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "purpose": "Reference snapshot for the agentic architecture. Refresh after evaluating new checkpoints.",
+  "dataset": "SIIM-ACR Pneumothorax Segmentation",
+  "split": "internal_test",
+  "test_images": {
+    "positive": 357,
+    "negative": 1245
+  },
+  "models": {
+    "classification": {
+      "model": "V3B",
+      "threshold": 0.629054069519043,
+      "checkpoint": "models/classification/v3b/resnet18_best.pt",
+      "score_unit": "model_score",
+      "metrics": {
+        "threshold": 0.629054069519043,
+        "roc_auc": 0.9009685802031657,
+        "recall": 0.7338935574229691,
+        "precision": 0.6405867970660146,
+        "f1": 0.6840731070496083,
+        "specificity": 0.8819277108433735,
+        "true_positive": 262,
+        "false_negative": 95,
+        "false_positive": 147,
+        "true_negative": 1098
+      },
+      "source": {
+        "local_report": "artifacts/vision/classification/selected_test_metrics.json"
+      },
+      "comparison_operating_point": {
+        "validation_recall_target": 0.8,
+        "internal_test_metrics": {
+          "threshold": 0.764847457408905,
+          "roc_auc": 0.9009685802031657,
+          "recall": 0.6918767507002801,
+          "precision": 0.6861111111111111,
+          "f1": 0.6889818688981869,
+          "specificity": 0.9092369477911647,
+          "true_positive": 247,
+          "false_negative": 110,
+          "false_positive": 113,
+          "true_negative": 1132
+        },
+        "source": {
+          "local_report": "artifacts/vision/classification/v3b/test_recall80_metrics.json"
+        }
+      }
+    },
+    "segmentation": {
+      "model": "V4",
+      "checkpoint": "models/segmentation/v4/unet_best.pt",
+      "grid_size": 384,
+      "threshold": 0.3,
+      "minimum_pixels": 128,
+      "surface_unit": "percent_of_image",
+      "metrics": {
+        "dice_positive": 0.3605871213564036,
+        "iou_positive": 0.2516523532349248,
+        "dice_small": 0.22653788281028203,
+        "empty_positive": 26,
+        "false_positive_masks": 773
+      },
+      "checkpoint_sha256": "739757540e8f312ae990d1b5df4bc83e8a3764cb265e863788806769709de787",
+      "source": {
+        "report": "artifacts/vision/segmentation/v4/test/metrics.json"
+      }
+    },
+    "regression": {
+      "model": "V2",
+      "checkpoint": "models/regression/v2/resnet18_best.pt",
+      "surface_unit": "percent_of_image",
+      "metrics": {
+        "mae_pp": 0.2522250038679787,
+        "mae_positive_pp": 0.8566029793282851,
+        "mae_negative_pp": 0.07892143982032455,
+        "bias_positive_pp": -0.6204489303611908
+      },
+      "source": {
+        "report": "artifacts/vision/regression/v2/test/metrics.json"
+      }
+    }
+  }
+}

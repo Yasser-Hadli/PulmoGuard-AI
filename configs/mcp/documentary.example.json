@@ -1,0 +1,20 @@
+{
+  "name": "pulmoguard-documentary",
+  "profile": "local_stdio",
+  "profiles": {
+    "local_stdio": {
+      "transport": "stdio",
+      "command": "python",
+      "args": ["-m", "src.rag.mcp_server", "--transport", "stdio"]
+    },
+    "local_http": {
+      "transport": "streamable_http",
+      "url": "http://127.0.0.1:8010/mcp"
+    }
+  },
+  "tool_allowlist": ["rag_search", "read_document_page"],
+  "request_timeout_seconds": 45,
+  "max_query_chars": 1000,
+  "max_candidate_k": 50,
+  "max_top_k": 12
+}

@@ -15,6 +15,7 @@ class QueryPlan(BaseModel):
     retrieval_mode: SearchMode = "hybrid"
     strategy: str
     needs_rag: bool = True
+    doc_id: str | None = None
 
 
 class QueryIntelligenceAgent:
