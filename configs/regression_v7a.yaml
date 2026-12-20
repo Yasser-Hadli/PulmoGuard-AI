@@ -1,0 +1,12 @@
+# Régression V7A, phase 1 : recette V1 (sortie seule sur les features de V3B), train agrandi.
+# Cible : surface du masque transformé en % de l'image (colonne surface_pct du manifest).
+source_checkpoint: models/classification/v3b/resnet18_best.pt
+seed: 42
+batch_size: 16
+learning_rate: 0.001
+epochs: 12
+patience: 4
+huber_delta_pp: 1.0
+num_workers: 6
+train_manifest: augmented_v7/manifest_v7a.csv
+output_name: v7a

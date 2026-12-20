@@ -12,7 +12,7 @@ from torch.nn import functional as F
 import yaml
 
 from ..config import VisionPaths
-from ..data.classification import training_class_balance
+from ..data.classification import manifest_class_balance, training_class_balance
 from ..data.dataloaders import make_loader
 from ..models.classifier import build_classifier
 from ..training.engine import select_device, set_reproducible_seed
@@ -94,10 +94,20 @@ def main():
         input_strategy = source["config"]["model"]["input_strategy"]
     model = build_regressor(source).to(device)
     del source
-    options = {"paths": paths, "batch_size": config["batch_size"], "size": size, "seed": config["seed"]}
-    training = make_loader("train", "regression", augment=True, **options)
+    options = {"paths": paths, "batch_size": config["batch_size"], "size": size, "seed": config["seed"],
+               "num_workers": int(config.get("num_workers", 0))}
+    manifest_value = config.get("train_manifest")
+    if manifest_value:
+        # Frozen augmented train set: no online augmentation, weight from the images trained on.
+        train_manifest = paths.dataset_dir / Path(manifest_value).expanduser()
+        training = make_loader("train", "regression", train_manifest=train_manifest, **options)
+        weight = manifest_class_balance(training.dataset.rows.positive).positive_weight
+        print(f"Train PNG : {train_manifest} · {len(training.dataset)} images · poids positifs {weight:.3f}",
+              flush=True)
+    else:
+        training = make_loader("train", "regression", augment=True, **options)
+        weight = training_class_balance(paths).positive_weight
     validation = make_loader("val", "regression", augment=False, **options)
-    weight = training_class_balance(paths).positive_weight
     target_pct = pd.read_csv(target_dir / "regression_targets_train.csv").surface_pct
     small_cutoff = float(target_pct[target_pct > 0].quantile(1 / 3))
     layer4_lr = config.get("layer4_learning_rate")
