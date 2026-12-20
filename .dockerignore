@@ -1,13 +1,5 @@
 .venv
-.venv-*
-.env
-.env.*
-!.env.example
-Dataset
-splits
-data/vision
-*.dcm
-.pytest_cache
+.venv-1
 .git
 __pycache__
 *.pyc

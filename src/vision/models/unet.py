@@ -83,5 +83,3 @@ def build_unet(config, *, initialize: bool = False):
     if encoder == "plain":
         return UNet(config["width"])
     raise ValueError(f"Unknown segmentation encoder: {encoder}")
-
-from .unet_anas import PneumothoraxUNet, build_segmenter
