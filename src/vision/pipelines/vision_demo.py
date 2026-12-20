@@ -68,6 +68,23 @@ def predict_mask(display, segmenter, threshold, minimum_pixels):
     return mask
 
 
+MASK_STATES = ("ok", "mask_empty", "mask_suppressed")
+
+
+def apply_classifier_gate(mask, score, gate_threshold=None):
+    """Return the displayed mask and its state after the optional classifier gate.
+
+    ``mask_empty``: the U-Net drew nothing. ``mask_suppressed``: the U-Net drew a
+    zone but the classifier score is below ``gate_threshold``; the raw mask is
+    kept by the caller for transparency. ``ok``: the mask is displayed as is.
+    """
+    if not mask.any():
+        return mask, "mask_empty"
+    if gate_threshold is not None and score < gate_threshold:
+        return np.zeros_like(mask), "mask_suppressed"
+    return mask, "ok"
+
+
 def load_surface_regressor(checkpoint_path):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     return build_regressor(checkpoint).eval(), int(checkpoint["image_size"])
@@ -119,7 +136,7 @@ def main():
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
-        release_config = json.loads(release_file.read_text())
+        release_config = json.loads(release_file.read_text(encoding="utf-8"))
         segmentation = release_config["segmentation"]
         if args.release:
             release = VisionPaths.from_env().artifacts_dir / "demo" / "release.json"
@@ -127,6 +144,8 @@ def main():
                 **release_config, "classification": selection, "examples": examples,
             }, indent=2, ensure_ascii=False))
         models = load_models(selection["checkpoint"], segmentation["checkpoint"])
+        gate = segmentation.get("gate")
+        gate_classifier = load_classifier(gate["checkpoint"]) if gate else None
         files = index_dicoms(paths.dicom_dir)
         annotations = load_annotations(paths.annotations_csv)
         figure, axes = plt.subplots(2, len(examples), figsize=(12, 6))
@@ -136,7 +155,9 @@ def main():
                 image, models, grid_size=segmentation["grid_size"],
                 threshold=segmentation["threshold"], minimum_pixels=segmentation["minimum_pixels"],
             )
-            target = resize(merge_masks(annotations[image_id], shape), mask.shape[-1], mask=True).astype(bool)
+            if gate:
+                mask, _ = apply_classifier_gate(mask, predict_classification(image, gate_classifier), gate["threshold"])
+            target =resize(merge_masks(annotations[image_id], shape), mask.shape[-1], mask=True).astype(bool)
             axes[0, column].imshow(overlay(display, target, color=(1, .55, .15)))
             axes[0, column].set_title(label, fontsize=9)
             axes[1, column].imshow(overlay(display, mask))

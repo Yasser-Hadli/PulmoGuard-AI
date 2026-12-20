@@ -12,7 +12,7 @@ from src.vision.data.annotations import merge_masks
 from src.vision.data.datasets import load_annotations
 from src.vision.data.dicom import index_dicoms, read_dicom, resize
 from src.vision.pipelines.vision_demo import (
-    load_classifier, load_segmenter, load_surface_regressor, overlay,
+    apply_classifier_gate, load_classifier, load_segmenter, load_surface_regressor, overlay,
     predict_classification, predict_mask, predict_surface,
 )
 from src.vision.validation.segmentation import mask_surface_pct
@@ -23,7 +23,7 @@ st.title("PulmoGuard · Démo vision")
 st.caption("Projet académique · Classification, segmentation et estimation de surface")
 paths = VisionPaths.from_env()
 release_path = Path(__file__).with_name("demo_release.json")
-release = json.loads(release_path.read_text())
+release = json.loads(release_path.read_text(encoding="utf-8"))
 classification = release["classification"]
 segmentation = release["segmentation"]
 regression = release["regression"]
@@ -110,11 +110,18 @@ with st.sidebar:
     segmenter_names = st.multiselect("Versions U-Net", list(segmenters), default=list(segmenters))
     regressor_names = st.multiselect("Versions de régression", list(regressors), default=list(regressors))
     common_settings = st.checkbox("Même seuil pour les U-Net", help="Seuil 0,50 sans filtre, sur la grille 384 × 384.")
+    raw_masks = st.checkbox(
+        "Masques bruts (sans filtre du classifieur)",
+        help="Affiche le masque U-Net même lorsque le score du classifieur est sous le seuil du filtre.",
+    )
 
 chosen_classifiers = [classifiers[name] for name in classifier_names]
 chosen_segmenters = [segmenters[name] for name in segmenter_names]
 chosen_regressors = [regressors[name] for name in regressor_names]
-checkpoints = [entry["checkpoint"] for entry in (*chosen_classifiers, *chosen_segmenters, *chosen_regressors)]
+gates = [entry["gate"] for entry in chosen_segmenters if entry.get("gate")]
+checkpoints = list(dict.fromkeys(
+    entry["checkpoint"] for entry in (*chosen_classifiers, *chosen_segmenters, *gates, *chosen_regressors)
+))
 missing = [name for name in checkpoints if not Path(name).is_file() or Path(name).stat().st_size < 1024]
 if missing:
     st.error("Checkpoints indisponibles. Lance git lfs pull depuis la racine du projet.")
@@ -133,8 +140,12 @@ with st.spinner("Analyse de la radiographie…"):
         threshold = 0.50 if common_settings else entry["threshold"]
         minimum = 0 if common_settings else entry["minimum_pixels"]
         model = get_segmenter(entry["checkpoint"])
-        mask = predict_mask(display, model, threshold, minimum)
-        masks.append((entry["model"], mask, threshold, minimum))
+        raw = predict_mask(display, model, threshold, minimum)
+        gate = None if raw_masks else entry.get("gate")
+        gate_score = predict_classification(image, get_classifier(gate["checkpoint"])) if gate else None
+        shown, state = apply_classifier_gate(raw, gate_score, gate["threshold"] if gate else None)
+        masks.append({"model": entry["model"], "raw": raw, "mask": shown, "state": state,
+                      "threshold": threshold, "minimum": minimum, "gate": gate, "gate_score": gate_score})
     predicted_areas = [
         (entry["model"], predict_surface(image, get_regressor(entry["checkpoint"])))
         for entry in chosen_regressors
@@ -164,10 +175,24 @@ else:
                     caption="Masque de référence RLE · zone annotée en orange", width=360)
     reference.metric("Surface annotée RLE", f"{100 * truth.mean():.2f} %")
 if masks:
-    for col, (name, mask, threshold, minimum) in zip(st.columns(len(masks)), masks):
+    for col, result in zip(st.columns(len(masks)), masks):
+        name, mask, gate = result["model"], result["mask"], result["gate"]
         col.image(overlay(display, mask), caption=f"Masque prédit · U-Net {name}")
         col.metric(f"Surface du masque · U-Net {name}", f"{mask_surface_pct(mask, shape):.2f} %")
-        col.caption(f"Seuil {threshold:.2f} · {'filtre ' + str(minimum) + ' px' if minimum else 'sans filtre'}")
+        filter_text = f"filtre {result['minimum']} px" if result["minimum"] else "sans filtre"
+        col.caption(f"Seuil {result['threshold']:.2f} · {filter_text}")
+        if result["state"] == "mask_empty":
+            col.caption("Aucune zone détectée par la segmentation.")
+        elif result["state"] == "mask_suppressed":
+            col.warning(
+                f"Zone proposée par l’U-Net masquée : score {gate['classifier']} "
+                f"{result['gate_score']:.3f} < seuil du filtre {gate['threshold']:.4f}. "
+                "Le classifieur juge cette radio très probablement négative. "
+                "Cocher « Masques bruts » pour la voir."
+            )
+        elif gate:
+            col.caption(f"Filtre {gate['classifier']} passé : score {result['gate_score']:.3f} "
+                        f"≥ {gate['threshold']:.4f}.")
         if target is not None and target.any():
             dice = 2 * (target & mask).sum() / (target.sum() + mask.sum())
             col.caption(f"Dice sur cette radio : {dice:.3f}")
@@ -179,6 +204,18 @@ if predicted_areas:
         col.metric(f"Surface estimée · régression {name}", f"{area:.2f} %")
 
 with st.expander("Modèles et réglages de la démo"):
-    st.write("Les seuils de classification ont été fixés sur la validation. V4 et V5 utilisent un objectif de rappel d’au moins 80 %. Les versions précédentes utilisent un plafond de 162 fausses alertes.")
+    st.write(
+        f"Classification principale : {classification['model']}, seuil {classification['threshold']:.4f} "
+        f"({classification.get('threshold_rule', 'fixé sur la validation')})."
+    )
+    gate = segmentation.get("gate")
+    if gate:
+        st.write(
+            f"Segmentation principale : U-Net {segmentation['model']} filtré par {gate['classifier']}. "
+            f"{gate['rule']} (seuil {gate['threshold']:.4f}). Ce seuil sert uniquement au filtre du masque : "
+            "il est distinct du seuil de décision de la classification."
+        )
+    st.write(f"Régression principale : {regression['model']}.")
+    st.write("Les seuils des versions précédentes ont été fixés sur la validation. V4 et V5 utilisent un objectif de rappel d’au moins 80 %. V1 à V3B utilisent un plafond de 162 fausses alertes.")
     st.write(f"Grille de comparaison des masques · {grid} × {grid}")
     st.code("\n".join(checkpoints), language=None)

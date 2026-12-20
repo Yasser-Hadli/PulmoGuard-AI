@@ -61,8 +61,11 @@ Le classifieur reçoit une radio en niveaux de gris et produit un score de prés
 | [V3B](configs/classification_v3b.yaml) | Entrée 384 × 384 et CLAHE en ligne sur 30 % des chargements |
 | [V4](configs/classification_v4.yaml) | Premier export PNG avec CLAHE sur chaque radio et rotation plus zoom sur une partie |
 | [V5](configs/classification_v5.yaml) | Deuxième export PNG avec une copie tournée par radio |
+| [V7a](configs/classification_v7a.yaml) | Train augmenté V7a : original et trois copies transformées par radio (29 888 images, 22 % de malades) |
+| [V7b](configs/classification_v7b.yaml) | Train augmenté V7b : six copies par radio malade (34 883 images, 33 % de malades) |
+| [V8](configs/classification_v8.yaml) | Train V7b, dropout 0,5, weight decay 0,01, taux 3e-5 et label smoothing 0,05 |
 
-**V3B est la référence de classification.** À 80,1 % de rappel en validation, elle produit 134 fausses alertes, contre 218 pour V4 et 187 pour V5.
+**V8 est la référence de classification.** Sur le test, son ROC-AUC vaut 0,917 contre 0,901 pour V3B (IC 95 % du gain : +0,002 ; +0,029). La démonstration utilise le seuil de dépistage 0,1265, fixé pour 90 % de sensibilité en validation : sur le test, 86,6 % de sensibilité et 84,1 % de spécificité. V3B, référence précédente, produit à 80,1 % de rappel en validation 134 fausses alertes, contre 218 pour V4 et 187 pour V5. [Rapport V7/V8/V9](docs/vision_v7_rapport.md)
 
 ### Segmentation par U-Net
 
@@ -76,8 +79,12 @@ Le segmenter attribue un score à chaque pixel. Les connexions entre l’encodeu
 | [V4](configs/segmentation_v4.yaml) | Encodeur ResNet18 préentraîné, entrée 256 × 256, perte BCE + Dice |
 | [V5](configs/segmentation_v5.yaml) | Architecture V4 entraînée sur les 14 944 PNG et masques du deuxième export |
 | [V6](configs/segmentation_v6.yaml) | Architecture V4 entraînée sur les 7 472 PNG et masques CLAHE seuls |
+| [V7a2](configs/segmentation_v7a2.yaml) | Architecture V4 entraînée sur le train augmenté V7a, taux 1e-4 |
+| [V9](configs/segmentation_v9.yaml) | V7a2 avec le terme Dice calculé sur les radios positives seulement, ce qui évite l'effondrement vers des masques vides |
 
-**U-Net V4 est la référence de segmentation.** Au même seuil de 0,30 et avec un minimum de 128 pixels par composante sur une grille 384 × 384, le Dice sur les positifs du test vaut 0,361 pour V4, 0,200 pour V5 et 0,296 pour V6. V6 produit moins de masques sur des radios négatives que V4, avec davantage de cas positifs laissés sans masque. Le [rapport comparatif](output/pdf/PulmoGuard_Resume_datasets_CLAHE.pdf) présente les matrices de confusion et les résultats de validation et de test.
+**U-Net V9 filtré par V8 est la référence de segmentation.** Le masque V9 est masqué lorsque le score V8 est inférieur à 0,0555. Sur le test, au seuil 0,30 avec 128 pixels minimum, le Dice sur les positifs vaut 0,464 contre 0,361 pour V4, avec un masque sur 413 radios négatives contre 773 pour V4, et 24 positifs sans masque contre 25. [Rapport V7/V8/V9](docs/vision_v7_rapport.md)
+
+**U-Net V4 était la référence précédente.** Au même seuil de 0,30 et avec un minimum de 128 pixels par composante sur une grille 384 × 384, le Dice sur les positifs du test vaut 0,361 pour V4, 0,200 pour V5 et 0,296 pour V6. V6 produit moins de masques sur des radios négatives que V4, avec davantage de cas positifs laissés sans masque. Le [rapport comparatif](output/pdf/PulmoGuard_Resume_datasets_CLAHE.pdf) présente les matrices de confusion et les résultats de validation et de test.
 
 ### Régression de surface
 
@@ -87,8 +94,9 @@ Le régresseur utilise un ResNet18 dont la tête prédit directement la part de 
 |---|---|
 | [V1](configs/regression_v1.yaml) | Initialisation à partir du classifieur V3B, encodeur gelé et entraînement de la tête de régression |
 | [V2](configs/regression_v2.yaml) | Reprise de V1 et ajustement de la dernière couche résiduelle avec un taux d’apprentissage distinct |
+| [V7b](configs/regression_v7b.yaml) · [V7b_ft](configs/regression_v7b_ft.yaml) | Recette V1 puis V2, entraînée sur le train augmenté V7b |
 
-**Le régresseur V2 est utilisé dans la démonstration.** La préparation des cibles de régression se lance avec `python -m src.vision.pipelines.prepare_data` ou `python -m src.vision.data.regression_targets`.
+**Le régresseur V7b_ft est utilisé dans la démonstration.** Sur le test, son erreur équilibrée vaut 0,432 point contre 0,468 pour V2 (IC 95 % du gain : +0,012 ; +0,062). La préparation des cibles de régression se lance avec `python -m src.vision.pipelines.prepare_data` ou `python -m src.vision.data.regression_targets`.
 
 ## Assistant documentaire
 

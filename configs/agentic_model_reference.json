@@ -1,18 +1,124 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "purpose": "Reference snapshot for the agentic architecture. Refresh after evaluating new checkpoints.",
   "dataset": "SIIM-ACR Pneumothorax Segmentation",
   "split": "internal_test",
+  "evaluation_note": "Thresholds and the segmentation gate were fixed on the validation split, then evaluated once on the internal test split. Confidence intervals: paired bootstrap, 2000 draws, against the previous model.",
   "test_images": {
     "positive": 357,
     "negative": 1245
   },
   "models": {
     "classification": {
+      "model": "V8",
+      "threshold": 0.1264865547418594,
+      "threshold_rule": "screening: 90 % sensitivity on validation",
+      "checkpoint": "models/classification/v8/resnet18_best.pt",
+      "checkpoint_sha256": "162e70ee4aa9b038f310c223dadcb636d433da6344506ac86dcc8876803d92cb",
+      "config": "configs/classification_v8.yaml",
+      "score_unit": "model_score",
+      "metrics": {
+        "threshold": 0.1264865547418594,
+        "roc_auc": 0.9164703632456997,
+        "pr_auc": 0.7947270050467005,
+        "recall": 0.865546218487395,
+        "precision": 0.6094674556213018,
+        "f1": 0.7152777777777778,
+        "specificity": 0.8409638554216867,
+        "true_positive": 309,
+        "false_negative": 48,
+        "false_positive": 198,
+        "true_negative": 1047
+      },
+      "roc_auc_gain_vs_v3b": {"difference": 0.015472534395284177, "ci95": [0.0014976440080629316, 0.029220195977440744]},
+      "comparison_operating_point": {
+        "rule": "best F1 on validation",
+        "internal_test_metrics": {
+          "threshold": 0.3,
+          "roc_auc": 0.9164703632456997,
+          "recall": 0.7310924369747899,
+          "precision": 0.7150684931506849,
+          "f1": 0.7229916897506925,
+          "specificity": 0.9164658634538153,
+          "true_positive": 261,
+          "false_negative": 96,
+          "false_positive": 104,
+          "true_negative": 1141
+        }
+      },
+      "source": {
+        "report": "docs/vision_v7_rapport.md",
+        "local_report": "artifacts/vision/v7_report/test_results.json"
+      }
+    },
+    "segmentation": {
+      "model": "V9",
+      "checkpoint": "models/segmentation/v9/unet_best.pt",
+      "checkpoint_sha256": "7b6153ba4d9d42fbf1627d01f00213b5faf8c267342373a820f3051d4c3a84cd",
+      "config": "configs/segmentation_v9.yaml",
+      "grid_size": 384,
+      "threshold": 0.3,
+      "minimum_pixels": 128,
+      "surface_unit": "percent_of_image",
+      "gate": {
+        "classifier": "V8",
+        "classifier_checkpoint": "models/classification/v8/resnet18_best.pt",
+        "threshold": 0.0555304549634456,
+        "threshold_rule": "97 % sensitivity on validation",
+        "rule": "The displayed mask is suppressed when the V8 score is below the gate threshold. The raw mask is kept.",
+        "note": "Distinct from the classification decision threshold: a score between the gate threshold and the decision threshold gives a negative classification but keeps the mask."
+      },
+      "mask_states": {
+        "ok": "The mask is displayed.",
+        "mask_empty": "The U-Net predicted no zone at the pixel threshold.",
+        "mask_suppressed": "The U-Net predicted a zone, hidden because the V8 score is below the gate threshold.",
+        "unavailable": "The segmentation failed or timed out."
+      },
+      "metrics": {
+        "with_gate": {
+          "dice_positive": 0.4643504877760248,
+          "empty_positive": 24,
+          "false_positive_masks": 413
+        },
+        "without_gate": {
+          "dice_positive": 0.4834370507272838,
+          "empty_positive": 7,
+          "false_positive_masks": 842,
+          "area_mae_positive_pp": 0.6619436511583799
+        }
+      },
+      "dice_gain_vs_v4_with_gate": {"difference": 0.10374606503222539, "ci95": [0.08054454805653481, 0.12720682776376002]},
+      "source": {
+        "report": "docs/vision_v7_rapport.md",
+        "local_report": "artifacts/vision/v7_report/test_results.json"
+      }
+    },
+    "regression": {
+      "model": "V7b_ft",
+      "checkpoint": "models/regression/v7b_ft/resnet18_best.pt",
+      "checkpoint_sha256": "cf9d8ab95d1558faa12a9e7a957019b1917ddb1c0cf9592657e708c69f001cf3",
+      "config": "configs/regression_v7b_ft.yaml",
+      "surface_unit": "percent_of_image",
+      "metrics": {
+        "mae_pp": 0.24056710372010384,
+        "mae_positive_pp": 0.777895815847885,
+        "mae_negative_pp": 0.08648971397743886,
+        "mae_small_pp": 0.3316723216001106,
+        "bias_positive_pp": -0.44655703470444813,
+        "balanced_mae_pp": 0.43219276491266195
+      },
+      "balanced_mae_gain_vs_v2": {"difference": 0.03557071087067931, "ci95": [0.011599231137941304, 0.06164110069728569]},
+      "source": {
+        "report": "docs/vision_v7_rapport.md",
+        "local_report": "artifacts/vision/v7_report/test_results.json"
+      }
+    }
+  },
+  "previous_models": {
+    "classification": {
       "model": "V3B",
       "threshold": 0.629054069519043,
       "checkpoint": "models/classification/v3b/resnet18_best.pt",
-      "score_unit": "model_score",
       "metrics": {
         "threshold": 0.629054069519043,
         "roc_auc": 0.9009685802031657,
@@ -25,35 +131,15 @@
         "false_positive": 147,
         "true_negative": 1098
       },
-      "source": {
-        "local_report": "artifacts/vision/classification/selected_test_metrics.json"
-      },
-      "comparison_operating_point": {
-        "validation_recall_target": 0.8,
-        "internal_test_metrics": {
-          "threshold": 0.764847457408905,
-          "roc_auc": 0.9009685802031657,
-          "recall": 0.6918767507002801,
-          "precision": 0.6861111111111111,
-          "f1": 0.6889818688981869,
-          "specificity": 0.9092369477911647,
-          "true_positive": 247,
-          "false_negative": 110,
-          "false_positive": 113,
-          "true_negative": 1132
-        },
-        "source": {
-          "local_report": "artifacts/vision/classification/v3b/test_recall80_metrics.json"
-        }
-      }
+      "source": {"local_report": "artifacts/vision/classification/selected_test_metrics.json"}
     },
     "segmentation": {
       "model": "V4",
       "checkpoint": "models/segmentation/v4/unet_best.pt",
+      "checkpoint_sha256": "739757540e8f312ae990d1b5df4bc83e8a3764cb265e863788806769709de787",
       "grid_size": 384,
       "threshold": 0.3,
       "minimum_pixels": 128,
-      "surface_unit": "percent_of_image",
       "metrics": {
         "dice_positive": 0.3605871213564036,
         "iou_positive": 0.2516523532349248,
@@ -61,24 +147,18 @@
         "empty_positive": 26,
         "false_positive_masks": 773
       },
-      "checkpoint_sha256": "739757540e8f312ae990d1b5df4bc83e8a3764cb265e863788806769709de787",
-      "source": {
-        "report": "artifacts/vision/segmentation/v4/test/metrics.json"
-      }
+      "source": {"report": "artifacts/vision/segmentation/v4/test/metrics.json"}
     },
     "regression": {
       "model": "V2",
       "checkpoint": "models/regression/v2/resnet18_best.pt",
-      "surface_unit": "percent_of_image",
       "metrics": {
         "mae_pp": 0.2522250038679787,
         "mae_positive_pp": 0.8566029793282851,
         "mae_negative_pp": 0.07892143982032455,
         "bias_positive_pp": -0.6204489303611908
       },
-      "source": {
-        "report": "artifacts/vision/regression/v2/test/metrics.json"
-      }
+      "source": {"report": "artifacts/vision/regression/v2/test/metrics.json"}
     }
   }
 }
