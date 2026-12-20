@@ -1,0 +1,12 @@
+# Régression V7B, phase 2 : recette V2 (fine-tuning de layer4) à partir de la phase 1.
+source_checkpoint: models/regression/v7b/resnet18_best.pt
+seed: 42
+batch_size: 16
+learning_rate: 0.0003
+layer4_learning_rate: 0.00003
+epochs: 12
+patience: 4
+huber_delta_pp: 1.0
+num_workers: 6
+train_manifest: augmented_v7/manifest_v7b.csv
+output_name: v7b_ft

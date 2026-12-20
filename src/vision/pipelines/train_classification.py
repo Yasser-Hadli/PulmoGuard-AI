@@ -22,6 +22,17 @@ from ..training.engine import (
 )
 
 
+class SmoothedBCEWithLogitsLoss(nn.BCEWithLogitsLoss):
+    """BCE whose binary targets are pulled toward 0.5: 1 -> 1 - s/2, 0 -> s/2."""
+
+    def __init__(self, smoothing: float, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.smoothing = smoothing
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        return super().forward(logits, targets * (1 - self.smoothing) + 0.5 * self.smoothing)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/classification.yaml")
@@ -71,6 +82,16 @@ def main() -> None:
     )
     criterion = nn.BCEWithLogitsLoss(
         pos_weight=positive_weight_tensor(loaders.balance, device)
+    )
+    # Label smoothing only softens the training targets; validation keeps the
+    # true labels so its loss stays comparable across versions.
+    smoothing = float(config.training.get("label_smoothing", 0.0))
+    train_criterion = (
+        SmoothedBCEWithLogitsLoss(
+            smoothing, pos_weight=positive_weight_tensor(loaders.balance, device)
+        )
+        if smoothing
+        else criterion
     )
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -141,7 +162,7 @@ def main() -> None:
         train_metrics = run_epoch(
             model,
             loaders.train,
-            criterion,
+            train_criterion,
             device,
             threshold=threshold,
             optimizer=optimizer,

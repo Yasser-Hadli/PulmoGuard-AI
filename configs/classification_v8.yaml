@@ -1,0 +1,41 @@
+# Classification V8 : V7b régularisée contre le surapprentissage.
+# Même dataset que V7b (manifest_v7b.csv : 34 883 images, 33 % de malades, poids 1,99).
+# Changements par rapport à V7b :
+#   dropout 0,2 -> 0,5 · weight_decay 0,0001 -> 0,01 · learning_rate 0,0001 -> 0,00003
+#   label_smoothing 0 -> 0,05 (cibles d'entraînement 0,025 / 0,975 ; la validation garde 0 / 1)
+# Critères de réussite (validation) :
+#   ROC-AUC >= 0,925 · perte sans poids < 0,689 à l'époque choisie
+#   fausses alertes <= 167 à 85 % de sensibilité · seuil : observé, sans décider avec
+seed: 42
+model:
+  name: resnet18
+  pretrained: true
+  input_strategy: single_channel
+  dropout: 0.5
+  freeze_backbone: false
+data:
+  image_size: 384
+  batch_size: 16
+  num_workers: 4
+  train_manifest: augmented_v7/manifest_v7b.csv
+  augment: false
+training:
+  epochs: 20
+  learning_rate: 0.00003
+  weight_decay: 0.01
+  label_smoothing: 0.05
+  early_stopping_patience: 5
+  monitor: roc_auc
+  decision_threshold: 0.5
+  use_amp: true
+  scheduler:
+    name: reduce_on_plateau
+    monitor: loss
+    mode: min
+    factor: 0.5
+    patience: 2
+    min_lr: 0.000001
+outputs:
+  checkpoint: models/classification/v8/resnet18_best.pt
+  history: artifacts/vision/classification/v8/history.json
+  curves: artifacts/vision/classification/v8/training_curves.png

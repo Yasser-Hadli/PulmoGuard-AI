@@ -1,0 +1,37 @@
+# Dataset d'entraînement agrandi pour U-Net V7a et V7b : originaux + copies transformées.
+# Seul le train est lu. Validation et test ne sont jamais augmentés.
+# Une seule génération ; deux manifests pointent vers les mêmes fichiers.
+seed: 42
+
+# Copies transformées générées par radio, en plus de l'original (copie 0).
+copies:
+  positive: 6
+  negative: 3
+
+# Copies retenues dans chaque manifest (les copies 1 à 3 sont communes aux deux).
+manifests:
+  manifest_v7a.csv:           # 1 665 × 4 + 5 807 × 4 = 6 660 + 23 228 = 29 888 (22 % malades)
+    positive: 3
+    negative: 3
+    expected_total: 29888
+  manifest_v7b.csv:           # 1 665 × 7 + 5 807 × 4 = 11 655 + 23 228 = 34 883 (33 % malades)
+    positive: 6
+    negative: 3
+    expected_total: 34883
+
+# Géométrie : mêmes valeurs pour la radio et le masque.
+rotation_degrees: 7.0         # angle tiré dans [-7, 7]
+scale_min: 0.90               # zoom tiré dans [0.90, 1.10]
+scale_max: 1.10
+translate_fraction: 0.05      # décalage tiré dans ±5 % de la largeur et de la hauteur
+
+# Intensité : radio seulement.
+brightness: 0.15              # facteur tiré dans [0.85, 1.15]
+contrast: 0.15                # facteur tiré dans [0.85, 1.15]
+
+# Si plus de 2 % du masque sort de l'image, la géométrie est retirée au hasard
+# dans les mêmes plages.
+max_mask_outside: 0.02
+max_draws: 200
+
+output: augmented_v7          # relatif à VISION_DATASET_DIR (par défaut data/vision)

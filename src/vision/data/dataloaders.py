@@ -116,9 +116,16 @@ class ExportedVisionTrain(Dataset):
         self.root = manifest.parent
         self.size = size
         rows = pd.read_csv(manifest, dtype=str)
+        if task not in {"classification", "segmentation", "regression"}:
+            raise ValueError(f"Unknown vision task: {task}")
+        self.task = task
         required = {"ImageId", "split", "positive", "image_path"}
         if task == "segmentation":
             required.add("mask_path")
+        if task == "regression":
+            # Surface of the transformed mask, in % of the frame (same definition
+            # as src.vision.data.regression_targets on the original radiograph).
+            required.add("surface_pct")
         if not required.issubset(rows.columns) or rows[list(required)].isna().any().any():
             raise ValueError("Invalid exported training manifest")
         if rows.ImageId.duplicated().any() or not rows.split.eq("train").all():
@@ -129,12 +136,22 @@ class ExportedVisionTrain(Dataset):
             raise ValueError("The exported manifest must match the original train split")
         if not rows.positive.eq(rows[source_column].map(train.positive)).all():
             raise ValueError("Exported labels differ from the original train split")
-        if source_column == "source_image_id":
+        if "copy_index" in rows:
+            self.rows = self._order_copies(rows, train.index)
+        elif source_column == "source_image_id":
             self.rows = self._order_pairs(rows, train.index)
         else:
             self.rows = rows.set_index("ImageId").loc[train.index]
         self.images = self._resolve_files("image_path")
         self.masks = self._resolve_files("mask_path") if task == "segmentation" else None
+        self.surfaces = None
+        if task == "regression":
+            surfaces = self.rows.surface_pct.astype(float)
+            if not surfaces.between(0, 100).all():
+                raise ValueError("Invalid surface_pct values in the exported manifest")
+            if not (surfaces.gt(0) == self.rows.positive.eq("True")).all():
+                raise ValueError("surface_pct disagrees with the exported labels")
+            self.surfaces = surfaces.to_numpy(dtype=np.float32)
 
     def _resolve_files(self, column: str) -> list[Path]:
         files = [(self.root / path).resolve() for path in self.rows[column]]
@@ -157,6 +174,17 @@ class ExportedVisionTrain(Dataset):
             raise ValueError("Expected one CLAHE image and one rotated CLAHE image per train source")
         return pairs.loc[expected].set_index("ImageId")
 
+    @staticmethod
+    def _order_copies(rows: pd.DataFrame, source_ids: pd.Index) -> pd.DataFrame:
+        """Order an enlarged train set: each original followed by its copies."""
+        rows = rows.assign(copy_index=rows.copy_index.astype(int))
+        keys = ["source_image_id", "copy_index"]
+        if rows.duplicated(keys).any() or rows.copy_index.eq(0).sum() != len(source_ids):
+            raise ValueError("Expected exactly one original per train source")
+        position = rows.source_image_id.map({name: i for i, name in enumerate(source_ids)})
+        return rows.assign(_position=position).sort_values(["_position", "copy_index"]).drop(
+            columns="_position").set_index("ImageId")
+
     def __len__(self) -> int:
         return len(self.rows)
 
@@ -166,7 +194,9 @@ class ExportedVisionTrain(Dataset):
                 raise ValueError(f"Expected a grayscale PNG: {self.images[index]}")
             pixels = np.asarray(image, dtype=np.float32) / 255.0
         positive = self.rows.positive.iloc[index] == "True"
-        if self.masks is None:
+        if self.surfaces is not None:
+            target = torch.tensor(self.surfaces[index], dtype=torch.float32)
+        elif self.masks is None:
             target = torch.tensor(float(positive))
         else:
             with Image.open(self.masks[index]) as image:
@@ -202,8 +232,8 @@ def make_loader(
             split, task, paths=paths, size=size, augment=augment, augmentation=augmentation
         )
     else:
-        if split != "train" or task not in {"classification", "segmentation"} or augment or augmentation:
-            raise ValueError("An exported manifest requires classification or segmentation train without augmentation")
+        if split != "train" or augment or augmentation:
+            raise ValueError("An exported manifest requires the train split without augmentation")
         dataset = ExportedVisionTrain(train_manifest.resolve(), paths, size, task)
     if shuffle is None:
         shuffle = split == "train"
