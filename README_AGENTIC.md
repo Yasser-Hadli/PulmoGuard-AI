@@ -55,17 +55,26 @@ Pour les demandes composées du chat, le plan est un petit graphe de tâches acy
 1. Le backend contrôle le dossier et valide le DICOM. Il crée un examen ou récupère l’`exam_id` de la radio de test sélectionnée. Une fois le fichier enregistré, l’interface reçoit l’état initial et peut afficher l’aperçu dès qu’il est prêt.
 2. Le backend déclenche **les appels Python directs** de classification, segmentation et régression. Cette route effectue seulement la validation, la lecture du cache et les inférences nécessaires. Elle ne passe ni par LangGraph, ni par un Planner, un LLM, le RAG ou MCP.
 3. Les trois modèles partagent les pixels décodés du même `exam_id`, puis chacun applique son prétraitement. Les checkpoints sont chargés une fois par processus d’inférence. On compare l’exécution séquentielle et la concurrence bornée sur le matériel cible avant de retenir le mode le plus rapide en charge.
-4. Si une sortie est déjà disponible, le backend la renvoie immédiatement. Sinon, il renvoie le `run_id` d’une analyse en cours, ou en lance une. Chaque sortie est enregistrée par **examen, version du DICOM, checkpoint, prétraitement et paramètres d’inférence**. Une contrainte d’unicité ou un verrou évite de démarrer plusieurs fois le même calcul.
+4. Si une sortie est déjà disponible, le backend la renvoie immédiatement. Sinon, il renvoie le `run_id` d’une analyse en cours, ou en lance une. Chaque sortie est enregistrée par **examen, version du DICOM, checkpoint, prétraitement et paramètres d’inférence**. Le masque affiché dépend aussi du classifieur qui le filtre : sa clé inclut le **checkpoint du classifieur et le seuil du filtre**. Une contrainte d’unicité ou un verrou évite de démarrer plusieurs fois le même calcul.
 5. L’interface affiche **chaque carte dès qu’elle est disponible**, sans attendre les deux autres, et associe chaque événement à son `exam_id` et à son `run_id`. Un flux d’événements peut publier les mises à jour, avec une lecture périodique du statut comme solution simple de démarrage ou de reprise.
 
 | Nœud vision | Outil | Sortie et usage |
 |---|---|---|
-| Classification | `classify_exam(exam_id)` | Score, seuil effectivement appliqué et classe du modèle. |
-| Segmentation | `segment_exam(exam_id)` | Référence du masque binaire, grille, seuil par pixel et filtre des composantes. |
+| Classification | `classify_exam(exam_id)` | Score, seuil effectivement appliqué, règle de ce seuil et classe du modèle. |
+| Segmentation | `segment_exam(exam_id)` | État du masque, référence du masque affiché et du masque brut, grille, seuil par pixel, filtre des composantes et filtre du classifieur (score, seuil, appliqué ou non). |
 | Mesure et rendu | `render_mask(exam_id, mask_ref)` | Aperçu PNG et fraction de l’image couverte par le masque, calculée en excluant le padding. L’annotation RLE, si disponible, peut être affichée en comparaison. |
 | Régression | `estimate_surface(exam_id)` | Estimation indépendante de la fraction de l’image couverte, en pourcentage. |
 
-Les trois modèles s’exécutent même si le classifieur renvoie une classe négative. Le chat distingue `mask_empty` d’un échec `unavailable`. Un désaccord entre le classifieur et le masque reste visible. Les pourcentages de surface concernent la projection radiographique 2D. Ils ne sont pas une mesure du volume pulmonaire ni un indice de gravité.
+Les trois modèles s’exécutent même si le classifieur renvoie une classe négative. Le filtre du masque est appliqué ensuite, dans le code, à partir du score déjà calculé. Le masque prend l’un de ces états :
+
+| État | Signification |
+|---|---|
+| `ok` | Le masque est affiché. |
+| `mask_empty` | L’U-Net n’a prédit aucune zone au seuil par pixel. |
+| `mask_suppressed` | L’U-Net a prédit une zone, masquée parce que le score du classifieur est inférieur au seuil du filtre. Le masque brut reste disponible. |
+| `unavailable` | La segmentation a échoué ou dépassé son délai. |
+
+Le seuil du filtre (**0,0555**) est distinct du seuil de décision de la classification (**0,1265**). Un score compris entre les deux donne une classe négative tout en gardant le masque affiché. Un désaccord entre le classifieur et le masque reste donc possible et visible. Les pourcentages de surface concernent la projection radiographique 2D. Ils ne sont pas une mesure du volume pulmonaire ni un indice de gravité.
 
 ## 3. Agents, nœuds et outils autorisés
 
@@ -119,13 +128,20 @@ L’interprète reçoit **deux types de données**. Les valeurs calculées pour 
 
 | Modèle de référence | Paramètres de la démo actuelle | Résultats sur le test interne |
 |---|---|---|
-| **ResNet18 V3B** | Seuil `0.629054069519043` | ROC-AUC **0,901**, rappel **73,4 %**, précision **64,1 %**, F1 **0,684**. Matrice **262 VP, 95 FN, 147 FP, 1 098 VN**. |
-| **U-Net V4** | Grille de sortie **384 × 384**, seuil par pixel **0,30**, minimum **128 pixels** par composante | Dice moyen sur les 357 radios positives **0,361**, IoU **0,252**, Dice des petites zones **0,227**. Un masque a été prédit sur **773 des 1 245 radios négatives**. |
-| **ResNet18 régression V2** | Surface exprimée en pourcentage de l’image | MAE **0,252 point de pourcentage** sur l’ensemble, **0,857 point** sur les positives. Biais moyen sur les positives **−0,620 point**. |
+| **ResNet18 V8** (classification) | Seuil de dépistage `0.1264865547418594` (90 % de sensibilité en validation) | ROC-AUC **0,916**, rappel **86,6 %**, précision **60,9 %**, spécificité **84,1 %**, F1 **0,715**. Matrice **309 VP, 48 FN, 198 FP, 1 047 VN**. |
+| **U-Net V9 filtré par V8** (segmentation) | Grille de sortie **384 × 384**, seuil par pixel **0,30**, minimum **128 pixels** par composante. Masque masqué si le score V8 est inférieur à `0.0555304549634456` (97 % de sensibilité en validation) | Dice moyen sur les 357 radios positives **0,464**. Aucun masque affiché sur **24** radios positives. Un masque a été affiché sur **413 des 1 245 radios négatives**. Sans le filtre : Dice **0,483**, 7 positives sans masque, 842 négatives avec masque. |
+| **ResNet18 régression V7b_ft** | Surface exprimée en pourcentage de l’image | MAE **0,241 point de pourcentage** sur l’ensemble, **0,778 point** sur les positives. Biais moyen sur les positives **−0,447 point**. |
 
-Les chiffres du classifieur ci-dessus correspondent au seuil de la démo. Le seuil **0,7648474574** appartient à une autre expérience, sélectionnée pour atteindre environ **80,1 % de rappel en validation**. L’agent doit préciser le seuil et le split avant de comparer deux mesures. Le score d’une radio est présenté comme **un score du modèle**. La MAE est une moyenne de test et ne donne pas une marge d’erreur pour la radio affichée. [Manifeste](vision/demo_release.json) · [Segmentation V4](artifacts/vision/segmentation/v4/test/metrics.json) · [Régression V2](artifacts/vision/regression/v2/test/metrics.json)
+Ces modèles ont été entraînés sur un train augmenté. Leurs seuils et le filtre ont été fixés sur la validation, puis évalués une seule fois sur le test interne. Par rapport aux modèles précédents (V3B, U-Net V4 et régression V2), les gains sont : ROC-AUC **+0,015** [IC 95 % +0,001 ; +0,029], Dice **+0,104** [+0,081 ; +0,127] avec **47 % de fausses alertes en moins** (413 contre 773), erreur de surface équilibrée **−0,036 point** [−0,062 ; −0,012]. Les modèles précédents et leurs métriques restent dans le registre, sous `previous_models`. [Rapport V7/V8/V9](docs/vision_v7_rapport.md)
 
-**Exemple fictif.** Pour un score de **0,84**, un seuil de **0,629**, une surface du masque de **3,2 %** et une estimation de **2,8 %**, la réponse peut dire : « Le score de classification dépasse le seuil du modèle. Le masque couvre 3,2 % de la radiographie. Le régresseur estime cette surface à 2,8 %, soit 0,4 point de moins. » Le calcul de l’écart est fourni à l’agent par le backend. Les sorties restent des prédictions du prototype.
+Les chiffres du classifieur ci-dessus correspondent au seuil de dépistage de la démo. Au seuil **0,30** (meilleur F1 en validation), V8 donne sur le test un rappel de **73,1 %** et une spécificité de **91,6 %**. Le seuil du filtre (**0,0555**) ne sert qu’à masquer le masque : il ne doit jamais être présenté comme un seuil de décision. L’agent doit préciser le modèle, le seuil et le split avant de comparer deux mesures. Le score d’une radio est présenté comme **un score du modèle**. La MAE est une moyenne de test et ne donne pas une marge d’erreur pour la radio affichée. Les modèles n’ont été évalués que sur le corpus SIIM-ACR, sans validation externe. [Manifeste](vision/demo_release.json) · [Registre](configs/agentic_model_reference.json)
+
+**Exemples fictifs.**
+- Pour un score de **0,84**, une surface du masque de **3,2 %** et une estimation de **2,8 %**, la réponse peut dire : « Le score de classification dépasse le seuil du modèle (0,1265). Le masque couvre 3,2 % de la radiographie. Le régresseur estime cette surface à 2,8 %, soit 0,4 point de moins. »
+- Pour un score de **0,03** et l’état `mask_suppressed` : « Le score de classification est sous le seuil du modèle. L’U-Net avait proposé une zone, qui n’est pas affichée car le score est aussi sous le seuil du filtre (0,0555). Le masque brut peut être consulté. » La réponse ne dit pas qu’il n’y a pas de pneumothorax.
+- Pour un score de **0,10** et l’état `ok` : « Le score est sous le seuil de décision (0,1265), donc la classe est négative, mais il dépasse le seuil du filtre (0,0555) : la zone proposée par l’U-Net reste affichée. Les deux sorties sont en désaccord. »
+
+Le calcul des écarts est fourni à l’agent par le backend. Les sorties restent des prédictions du prototype.
 
 ## 6. Provenance de la réponse et trace des passages
 
@@ -159,6 +175,7 @@ Le serveur valide les tailles, les modes et les identifiants contre le catalogue
 | Fichier illisible, invalide ou format non pris en charge | Validation du fichier | Erreur d’import explicite, aucune inférence lancée. |
 | Une inférence échoue ou dépasse son délai | Enregistrer son état séparément | Les cartes disponibles restent visibles. Une relance ciblée porte sur la sortie manquante. |
 | Masque vide ou modèles en désaccord | Rendre les sorties telles qu’elles ont été calculées | Un masque vide au seuil se distingue d’un échec. Le score, le masque et l’estimation restent lisibles séparément. |
+| Zone masquée par le filtre du classifieur | Appliquer le filtre au masque calculé, conserver le masque brut | La carte indique `mask_suppressed`, le score et le seuil du filtre. Le masque brut reste consultable. L’état se distingue d’un masque vide. |
 | Nouveau checkpoint ou nouvelle configuration | Consulter la clé d’inférence à jour | Recalcul de la sortie concernée. Les anciennes valeurs restent associées à leur version. |
 | Cliquer sur « Voir le masque » ou « Comparer les surfaces » | Lecture API et calcul de l’écart dans le code | Affichage ou comparaison immédiate si les deux sorties sont disponibles. |
 | Demander « Montre le masque de cette radio » dans le chat | Route simple vers l’examen actif et sa sortie | Réponse structurée. Si l’analyse est en cours, afficher son état. |
