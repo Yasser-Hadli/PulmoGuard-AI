@@ -91,6 +91,8 @@ def main():
         parser.error("tversky_alpha must be a number strictly between 0 and 1")
     paths = VisionPaths.from_env()
     paths.require_inputs()
+    manifest_value = config.get("train_manifest")
+    train_manifest = paths.dataset_dir / Path(manifest_value).expanduser() if manifest_value else None
     output = paths.artifacts_dir / "segmentation" / config["output_name"]
     checkpoint = Path("models/segmentation") / config["output_name"] / "unet_best.pt"
     output.mkdir(parents=True, exist_ok=True)
@@ -103,8 +105,14 @@ def main():
     model = build_unet(config, initialize=not state_path.exists()).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
     loader_options = {"paths": paths, "batch_size": config["batch_size"], "seed": config["seed"]}
-    training = make_loader("train", "segmentation", size=config["image_size"], augment=True, **loader_options)
+    training = make_loader(
+        "train", "segmentation", size=config["image_size"], augment=train_manifest is None,
+        train_manifest=train_manifest, **loader_options,
+    )
     validation = make_loader("val", "segmentation", size=config["evaluation_size"], augment=False, **loader_options)
+    if train_manifest is not None:
+        print(f"Train PNG : {len(training.dataset)} radios · {len(training)} lots · augmentation en ligne désactivée",
+              flush=True)
     history = []
     best, stale = -1.0, 0
     if state_path.exists():

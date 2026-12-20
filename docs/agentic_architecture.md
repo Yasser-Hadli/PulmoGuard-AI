@@ -79,3 +79,48 @@ Les agents Query Intelligence et Answer ne doivent pas être lancés en parallè
 ## Mesures de performance
 
 Sur les 10 questions de validation, la configuration rapide conserve `Hit@4 = 100 %` et `MRR@4 = 0,883`. Une recherche chaude prend habituellement 2,5 à 3,1 s, principalement dans le reranker Jina sur CPU. Selon l'état des modèles Ollama, les retests bout en bout ont donné environ 4,9 à 6,6 s jusqu'au premier token et 8,5 à 9,2 s jusqu'à la réponse complète. Les premiers appels après redémarrage restent plus longs à cause du chargement des modèles.
+
+## Parcours documentaire avec LangGraph
+
+`POST /graph/ask` exécute le graphe documentaire. Le champ `question` est requis.
+`doc_id` fixe le périmètre de la recherche. `page` cible une page du PDF extrait.
+Le Planner reconnaît aussi les mentions explicites comme « annexe A3 » ou « page 2 ».
+Utiliser `generate_answer: false` pour consulter les passages directement.
+
+```bash
+curl --json '{
+  "question": "Quels passages abordent la fuite d’air persistante dans l’annexe A3 ?",
+  "use_query_intelligence": false
+}' http://localhost:8000/graph/ask
+```
+
+Le port est celui du service API. La route est également visible dans Swagger
+sur `/docs`. L’option `use_query_intelligence: false` garde la normalisation
+déterministe et évite la reformulation optionnelle par le LLM.
+
+```mermaid
+flowchart TD
+    start([START]) --> plan[Planner]
+    plan -->|Recherche| rag[Outil RAG]
+    plan -->|Page connue| page[Lecture de page]
+    plan -->|Référence ambiguë| finish[Réponse API]
+    rag --> build[Evidence Builder]
+    page --> build
+    build -->|Passages à synthétiser| generate[Answer Agent]
+    build -->|Aucun passage, recherche à réparer| repair[Evidence Repairer]
+    build -->|Consultation directe ou épuisement| finish
+    generate --> validate[Validation des citations]
+    validate -->|Citations valides ou essai épuisé| finish
+    validate -->|Citations invalides, premier essai| repair
+    repair -->|Recherche reformulée| rag
+    repair -->|Nouvelle génération| generate
+    finish --> endnode([END])
+```
+
+- `retrieval_attempts` indique les passages retournés par le RAG après classement, ou par la lecture directe.
+- `selected_passages` contient la sélection dédupliquée retenue par l’Evidence Builder.
+- `generation_attempts[].context` contient le texte exact transmis à Ollama, dans l’ordre des références `S1`, `S2`, etc. Ce tableau est vide en mode consultation directe.
+- `cited_passages` associe les références présentes dans la réponse finale à leurs extraits et pages. La validation des identifiants ne mesure pas si chaque extrait soutient sémantiquement la phrase.
+- `trace` donne le nom et le temps d’exécution de chaque nœud.
+
+L’Evidence Repairer dispose d’un seul essai par requête. Il conserve le filtre documentaire lors d’une nouvelle recherche. Lorsqu’une génération cite une source inconnue ou omet les citations, il redemande une réponse à partir des mêmes extraits.

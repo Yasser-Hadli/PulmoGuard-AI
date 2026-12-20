@@ -49,14 +49,14 @@ class Retriever:
 
     def search(
         self, query: str, mode: str, candidate_k: int, top_k: int,
-        use_reranker: bool, use_mmr: bool, with_trace: bool = False,
+        use_reranker: bool, use_mmr: bool, with_trace: bool = False, doc_id: str | None = None,
     ):
         started = perf_counter()
         embedding_started = perf_counter()
-        vector = self.embedder.embed([query])[0]
+        vector = self.embedder.embed([query])[0] if mode != "bm25" else []
         embedding_ms = (perf_counter() - embedding_started) * 1000
         search_started = perf_counter()
-        points = self.store.search(query, vector, mode, candidate_k)
+        points = self.store.search(query, vector, mode, candidate_k, doc_id=doc_id)
         qdrant_ms = (perf_counter() - search_started) * 1000
         passages = []
         for point in points:

@@ -1,5 +1,6 @@
 """Run from the repository root with python -m streamlit run vision/streamlit_app.py."""
 
+from csv import DictReader
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -11,25 +12,27 @@ from src.vision.data.annotations import merge_masks
 from src.vision.data.datasets import load_annotations
 from src.vision.data.dicom import index_dicoms, read_dicom, resize
 from src.vision.pipelines.vision_demo import (
-    load_models, load_surface_regressor, overlay, predict, predict_surface,
+    load_classifier, load_segmenter, load_surface_regressor, overlay,
+    predict_classification, predict_mask, predict_surface,
 )
 from src.vision.validation.segmentation import mask_surface_pct
 
 
 st.set_page_config(page_title="PulmoGuard · Démo vision", layout="wide")
 st.title("PulmoGuard · Démo vision")
-st.caption("Projet académique · Exemples de validation")
+st.caption("Projet académique · Classification, segmentation et estimation de surface")
 paths = VisionPaths.from_env()
 release_path = Path(__file__).with_name("demo_release.json")
 release = json.loads(release_path.read_text())
 classification = release["classification"]
 segmentation = release["segmentation"]
 regression = release["regression"]
-
-
-@st.cache_resource
-def get_models(classifier, unet, regressor):
-    return load_models(classifier, unet), load_surface_regressor(regressor)
+classifiers = {entry["model"]: entry for entry in [*release["classification_alternatives"], classification]}
+segmenters = {entry["model"]: entry for entry in [*release["segmentation_alternatives"], segmentation]}
+regressors = {entry["model"]: entry for entry in [*release["regression_alternatives"], regression]}
+get_classifier = st.cache_resource(load_classifier)
+get_segmenter = st.cache_resource(load_segmenter)
+get_regressor = st.cache_resource(load_surface_regressor)
 
 
 @st.cache_data
@@ -42,16 +45,47 @@ def get_dicoms(directory):
     return index_dicoms(directory)
 
 
-mode = st.radio("Source", ["Cas de démonstration", "Importer un DICOM"], horizontal=True)
-if mode == "Cas de démonstration":
+@st.cache_data
+def get_test_radiographs(csv_path, modified_ns):
+    with csv_path.open(encoding="utf-8", newline="") as source:
+        rows = list(DictReader(source))
+    if not rows or any(
+        not row.get("ImageId") or row.get("positive") not in {"True", "False"} for row in rows
+    ):
+        raise ValueError("Partition de test invalide.")
+    return {
+        f"Radio {index:04d} · {'positive' if row['positive'] == 'True' else 'négative'}":
+        (row["ImageId"], row["positive"] == "True")
+        for index, row in enumerate(rows, 1)
+    }
+
+
+mode = st.radio("Source", ["Cas de démonstration", "Jeu de test", "Importer un DICOM"], horizontal=True)
+if mode in ("Cas de démonstration", "Jeu de test"):
     try:
-        examples = release["examples"]
-        case = st.selectbox("Choisir une situation", options=list(examples))
-        image_id = examples[case]
+        if mode == "Jeu de test":
+            test_csv = paths.splits_dir / "test.csv"
+            radiographs = get_test_radiographs(test_csv, test_csv.stat().st_mtime_ns)
+            group = st.radio("Filtrer par annotation", ["Toutes", "Positives", "Négatives"], horizontal=True)
+            choices = [
+                name for name, (_, positive) in radiographs.items()
+                if group == "Toutes" or positive == (group == "Positives")
+            ]
+            st.caption(f"{len(choices):,} radios disponibles dans cette sélection.".replace(",", " "))
+            case = st.selectbox("Choisir une radio du test", options=choices)
+            if case is None:
+                st.stop()
+            image_id, _ = radiographs[case]
+        else:
+            examples = release["examples"]
+            case = st.selectbox("Choisir une situation", options=list(examples))
+            image_id = examples[case]
         image, shape = read_dicom(get_dicoms(paths.dicom_dir)[image_id])
         truth = merge_masks(get_annotations(paths.annotations_csv)[image_id], shape)
     except (FileNotFoundError, ValueError, KeyError) as exc:
-        st.error(f"Exemples indisponibles. Vérifie VISION_DATASET_DIR et les rapports locaux. {exc}")
+        st.error(f"Radios indisponibles. Vérifie VISION_DATASET_DIR et la partition locale. {exc}")
+        if mode == "Jeu de test" and not (paths.splits_dir / "test.csv").is_file():
+            st.code("python -m src.vision.pipelines.prepare_data --skip-regression-targets", language="bash")
         st.stop()
 else:
     uploaded = st.file_uploader("Radiographie DICOM", type=["dcm"])
@@ -70,46 +104,81 @@ else:
         st.stop()
     truth = None
 
-checkpoints = [entry["checkpoint"] for entry in (classification, segmentation, regression)]
+with st.sidebar:
+    st.header("Comparer les modèles")
+    classifier_names = st.multiselect("Versions de classification", list(classifiers), default=list(classifiers))
+    segmenter_names = st.multiselect("Versions U-Net", list(segmenters), default=list(segmenters))
+    regressor_names = st.multiselect("Versions de régression", list(regressors), default=list(regressors))
+    common_settings = st.checkbox("Même seuil pour les U-Net", help="Seuil 0,50 sans filtre, sur la grille 384 × 384.")
+
+chosen_classifiers = [classifiers[name] for name in classifier_names]
+chosen_segmenters = [segmenters[name] for name in segmenter_names]
+chosen_regressors = [regressors[name] for name in regressor_names]
+checkpoints = [entry["checkpoint"] for entry in (*chosen_classifiers, *chosen_segmenters, *chosen_regressors)]
 missing = [name for name in checkpoints if not Path(name).is_file() or Path(name).stat().st_size < 1024]
 if missing:
     st.error("Checkpoints indisponibles. Lance git lfs pull depuis la racine du projet.")
     st.code("\n".join(missing), language=None)
     st.stop()
+grid = segmentation["grid_size"]
+display = resize(image, grid)
+target = resize(truth, grid, mask=True).astype(bool) if truth is not None else None
 with st.spinner("Analyse de la radiographie…"):
-    models, regressor = get_models(*checkpoints)
-    score, display, mask = predict(
-        image, models, grid_size=segmentation["grid_size"],
-        threshold=segmentation["threshold"], minimum_pixels=segmentation["minimum_pixels"],
-    )
-    direct_pct = predict_surface(image, regressor)
-
-decision = "Positif" if score >= classification["threshold"] else "Négatif"
-columns = st.columns(4)
-columns[0].metric(f"Score {classification['model']}", f"{score:.3f}")
-columns[1].metric("Prédiction du classifieur", decision)
-columns[2].metric(f"Surface estimée · régression {regression['model']}", f"{direct_pct:.2f} %")
-columns[3].metric("Surface du masque prédit", f"{mask_surface_pct(mask, shape):.2f} %")
-st.caption("Le régresseur estime directement la surface. La surface du masque est calculée à partir des pixels coloriés. Les pourcentages se rapportent à la radio.")
-columns = st.columns(3)
-columns[0].image(display, caption="Radiographie", clamp=True)
-columns[1].image(overlay(display, mask), caption=f"Masque prédit · U-Net {segmentation['model']}")
+    classification_results = [
+        (entry["model"], entry["threshold"], predict_classification(image, get_classifier(entry["checkpoint"])))
+        for entry in chosen_classifiers
+    ]
+    masks = []
+    for entry in chosen_segmenters:
+        threshold = 0.50 if common_settings else entry["threshold"]
+        minimum = 0 if common_settings else entry["minimum_pixels"]
+        model = get_segmenter(entry["checkpoint"])
+        mask = predict_mask(display, model, threshold, minimum)
+        masks.append((entry["model"], mask, threshold, minimum))
+    predicted_areas = [
+        (entry["model"], predict_surface(image, get_regressor(entry["checkpoint"])))
+        for entry in chosen_regressors
+    ]
+st.subheader("Classification")
 if truth is not None:
-    target = resize(truth, mask.shape, mask=True).astype(bool)
-    columns[2].image(overlay(display, target, color=(1, .55, .15)), caption="Masque de référence RLE")
-    reference, overlap = st.columns(2)
+    st.caption(f"Annotation de référence : {'positive' if truth.any() else 'négative'}.")
+if classification_results:
+    for col, (name, threshold, score) in zip(st.columns(len(classification_results)), classification_results):
+        col.metric(f"Score {name}", f"{score:.3f}")
+        decision = "Positif" if score >= threshold else "Négatif"
+        col.caption(f"{decision} · seuil {threshold:.4f}")
+else:
+    st.info("Choisis une version de classification dans la barre latérale.")
+
+st.subheader("Segmentation")
+st.caption("Le masque prédit est en vert. Sa surface est calculée en comptant les pixels coloriés sur la radio.")
+source, reference = st.columns(2)
+source.image(display, caption="Radiographie", clamp=True, width=360)
+if truth is None:
+    reference.info("Aucune annotation RLE fournie pour cette radio importée.")
+elif not truth.any():
+    reference.info("Masque RLE vide : radio annotée négative, aucune zone à colorier.")
+    reference.metric("Surface annotée RLE", "0,00 %")
+else:
+    reference.image(overlay(image, truth.astype(bool), color=(1, .55, .15)),
+                    caption="Masque de référence RLE · zone annotée en orange", width=360)
     reference.metric("Surface annotée RLE", f"{100 * truth.mean():.2f} %")
-    if truth.any():
-        denominator = target.sum() + mask.sum()
-        overlap.metric("Dice sur cette radio", f"{2 * (target & mask).sum() / denominator:.3f}" if denominator else "—")
+if masks:
+    for col, (name, mask, threshold, minimum) in zip(st.columns(len(masks)), masks):
+        col.image(overlay(display, mask), caption=f"Masque prédit · U-Net {name}")
+        col.metric(f"Surface du masque · U-Net {name}", f"{mask_surface_pct(mask, shape):.2f} %")
+        col.caption(f"Seuil {threshold:.2f} · {'filtre ' + str(minimum) + ' px' if minimum else 'sans filtre'}")
+        if target is not None and target.any():
+            dice = 2 * (target & mask).sum() / (target.sum() + mask.sum())
+            col.caption(f"Dice sur cette radio : {dice:.3f}")
+
+if predicted_areas:
+    st.subheader("Régression de surface")
+    st.caption("Chaque régresseur estime directement le pourcentage à partir de la radio.")
+    for col, (name, area) in zip(st.columns(len(predicted_areas)), predicted_areas):
+        col.metric(f"Surface estimée · régression {name}", f"{area:.2f} %")
 
 with st.expander("Modèles et réglages de la démo"):
-    st.write(f"Classification · {classification['model']} · entrée {models[1]} × {models[1]} · "
-             f"seuil {classification['threshold']:.4f}")
-    st.code(classification["checkpoint"], language=None)
-    st.write(f"Segmentation · U-Net {segmentation['model']} · entrée {models[3]} × {models[3]} · "
-             f"grille {segmentation['grid_size']} × {segmentation['grid_size']} · "
-             f"seuil {segmentation['threshold']:.2f} · minimum {segmentation['minimum_pixels']} pixels")
-    st.code(segmentation["checkpoint"], language=None)
-    st.write(f"Régression · {regression['model']} · entrée {regressor[1]} × {regressor[1]}")
-    st.code(regression["checkpoint"], language=None)
+    st.write("Les seuils de classification ont été fixés sur la validation. V4 et V5 utilisent un objectif de rappel d’au moins 80 %. Les versions précédentes utilisent un plafond de 162 fausses alertes.")
+    st.write(f"Grille de comparaison des masques · {grid} × {grid}")
+    st.code("\n".join(checkpoints), language=None)

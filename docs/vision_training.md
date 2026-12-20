@@ -51,8 +51,9 @@ python -m src.vision.pipelines.evaluate_classification \
   --config configs/classification.yaml
 ```
 
-Les poids et résultats sont écrits dans `models/` et `artifacts/`, tous deux
-exclus du versionnement pour les fichiers générés.
+Les checkpoints sont écrits dans `models/` et les résultats dans `artifacts/`.
+Les checkpoints de la démonstration sont distribués via Git LFS. Les autres
+poids générés et les résultats d’exécution sont ignorés par Git.
 
 ## Classification V2
 

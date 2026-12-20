@@ -74,8 +74,11 @@ class QdrantStore:
         result = self._request("POST", f"/collections/{self.collection}/points/query", json=body)["result"]
         return result.get("points", result) if isinstance(result, dict) else result
 
-    def search(self, query: str, vector: list[float], mode: str, limit: int) -> list[dict[str, Any]]:
+    def search(
+        self, query: str, vector: list[float], mode: str, limit: int, doc_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         common = {"limit": limit, "with_payload": True, "with_vector": True}
+        filters = {"filter": {"must": [{"key": "doc_id", "match": {"value": doc_id}}]}} if doc_id else {}
         if mode == "dense":
             body = {**common, "query": vector, "using": "dense"}
         elif mode == "bm25":
@@ -84,9 +87,9 @@ class QdrantStore:
             body = {
                 **common,
                 "prefetch": [
-                    {"query": vector, "using": "dense", "limit": limit},
-                    {"query": {"text": query}, "using": "text", "limit": limit},
+                    {"query": vector, "using": "dense", "limit": limit, **filters},
+                    {"query": {"text": query}, "using": "text", "limit": limit, **filters},
                 ],
                 "query": {"fusion": "rrf"},
             }
-        return self._query(body)
+        return self._query({**body, **filters})

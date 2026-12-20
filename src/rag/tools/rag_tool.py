@@ -45,4 +45,5 @@ class RAGSearchTool:
             request.use_reranker,
             request.use_mmr,
             with_trace=True,
+            doc_id=plan.doc_id,
         )

@@ -1,4 +1,4 @@
-"""Evaluate the locked PulmoGuard U-Net V4 settings on the internal test split."""
+"""Evaluate U-Net on the internal test split with the fixed V4 settings."""
 
 import argparse
 import hashlib
@@ -21,27 +21,30 @@ from .analyze_segmentation_thresholds import summarize
 GRID = 384
 THRESHOLD = 0.30
 MIN_AREA = 128
-CHECKPOINT = Path("models/segmentation/v4/unet_best.pt")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--model", choices=("v4", "v5", "v6"), default="v4")
     args = parser.parse_args()
     paths = VisionPaths.from_env()
     paths.require_inputs()
     root = paths.artifacts_dir / "segmentation"
-    output = args.output or root / "v4" / "test"
-    validation = root / "v1_vs_v4"
+    version = args.model
+    output = args.output or root / version / "test"
+    validation_runs = {"v4": "v1_vs_v4", "v5": "v4_vs_v5", "v6": "v4_v5_v6"}
+    validation = root / validation_runs[version]
+    checkpoint_path = Path("models/segmentation") / version / "unet_best.pt"
     run = json.loads((validation / "run.json").read_text())
-    checkpoint_sha = hashlib.sha256(CHECKPOINT.read_bytes()).hexdigest()
-    if run["split"] != "val" or run["grid"] != GRID or run["checkpoints"]["v4"]["sha256"] != checkpoint_sha:
-        raise ValueError("V4 checkpoint or evaluation grid does not match the validation run")
+    checkpoint_sha = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+    if run["split"] != "val" or run["grid"] != GRID or run["checkpoints"][version]["sha256"] != checkpoint_sha:
+        raise ValueError(f"{version.upper()} checkpoint or evaluation grid does not match the validation run")
     if THRESHOLD not in run["thresholds"] or MIN_AREA not in run["min_component_pixels"]:
         raise ValueError("The locked setting was not in the validation sweep")
     validation_rows = pd.read_csv(validation / "per_image.csv")
     setting = validation_rows[
-        (validation_rows.model == "v4") & (validation_rows.threshold == THRESHOLD)
+        (validation_rows.model == version) & (validation_rows.threshold == THRESHOLD)
         & (validation_rows.min_component_pixels == MIN_AREA)
     ]
     small_cutoff = float(setting.loc[setting.target_pixels > 0, "target_pixels"].quantile(1 / 3))
@@ -51,7 +54,7 @@ def main():
 
     cv2.setNumThreads(1)
     device = select_device()
-    checkpoint = torch.load(CHECKPOINT, map_location="cpu", weights_only=True)
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     config = checkpoint["config"]
     model = build_unet(config).to(device).eval()
     model.load_state_dict(checkpoint["model_state_dict"])
@@ -80,7 +83,7 @@ def main():
                     "area_error_pp": predicted_pct - target_pct,
                 })
             if index % 25 == 0 or index == len(loader):
-                print(f"Test V4 · {index}/{len(loader)} lots", flush=True)
+                print(f"Test {version.upper()} · {index}/{len(loader)} lots", flush=True)
 
     frame = pd.DataFrame(rows)
     expected = pd.read_csv(paths.splits_dir / "test.csv").set_index("ImageId").positive.astype(bool)
@@ -91,7 +94,7 @@ def main():
     small = positive[positive.target_pixels <= small_cutoff]
     results = summarize(frame, small_cutoff=small_cutoff)
     results.update(
-        split="test", epoch=checkpoint["epoch"], checkpoint=str(CHECKPOINT), checkpoint_sha256=checkpoint_sha,
+        split="test", epoch=checkpoint["epoch"], checkpoint=str(checkpoint_path), checkpoint_sha256=checkpoint_sha,
         grid=GRID, threshold=THRESHOLD, min_component_pixels=MIN_AREA, connectivity=8,
         small_cutoff_pixels=small_cutoff, device=device.type,
         split_sha256=hashlib.sha256((paths.splits_dir / "test.csv").read_bytes()).hexdigest(),
@@ -104,7 +107,7 @@ def main():
     frame.to_csv(output / "per_image.csv", index=False)
     (output / "metrics.json").write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")
     lines = [
-        "# Évaluation U-Net V4 sur le test interne", "",
+        f"# Évaluation U-Net {version.upper()} sur le test interne", "",
         f"Checkpoint époque {checkpoint['epoch']}, seuil {THRESHOLD:.2f}, composantes de {MIN_AREA} pixels minimum sur une grille {GRID} × {GRID}.",
         f"Le groupe des petits masques utilise la limite fixée en validation ({small_cutoff:.0f} pixels).",
         "", "| Mesure | Validation au même réglage | Test |", "|---|---:|---:|",

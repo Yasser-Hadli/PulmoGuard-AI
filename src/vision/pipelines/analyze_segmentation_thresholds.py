@@ -61,7 +61,7 @@ def summarize(frame, *, small_cutoff=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--models", nargs="+", choices=("v1", "v2", "v3", "v4"), default=("v1", "v2"),
+    parser.add_argument("--models", nargs="+", choices=("v1", "v2", "v3", "v4", "v5", "v6"), default=("v1", "v2"),
                         help="U-Net checkpoints to compare, including the V1 reference")
     args = parser.parse_args()
     if "v1" not in args.models or len(set(args.models)) != len(args.models):
@@ -167,7 +167,9 @@ def main():
         "| Réglage | Modèle | Seuil | Min. pixels | Dice positif | Dice petits masques | Négatifs coloriés | Pixels coloriés par négatif (moy.) |",
         "|---|---|---:|---:|---:|---:|---:|---:|",
     ]
-    for name, row in [("Référence", row) for row in baseline.itertuples()] + [
+    fixed = table[(table.threshold == 0.30) & (table.min_component_pixels == 128)]
+    fixed_comparison = [("Réglage V4 commun", row) for row in fixed.itertuples() if row.model in {"v4", "v5", "v6"}]
+    for name, row in [("Référence", row) for row in baseline.itertuples()] + fixed_comparison + [
         ("Dice maximal", peak), ("Compromis", compromise),
     ]:
         lines.append(f"| {name} | {row.model.upper()} | {row.threshold:.2f} | {row.min_component_pixels} | "

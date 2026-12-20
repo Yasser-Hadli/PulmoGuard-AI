@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader
@@ -55,6 +56,7 @@ def build_classification_loaders(
     seed: int,
     augment: bool = True,
     augmentation: dict[str, object] | None = None,
+    train_manifest: Path | None = None,
 ) -> ClassificationLoaders:
     common = {
         "paths": paths,
@@ -68,6 +70,7 @@ def build_classification_loaders(
         "classification",
         augment=augment,
         augmentation=augmentation,
+        train_manifest=train_manifest,
         shuffle=True,
         **common,
     )
