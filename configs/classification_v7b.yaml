@@ -1,0 +1,36 @@
+# Classification V7b : mêmes paramètres que V7a, train agrandi avec plus de malades.
+# Malades : original + 6 copies ; saines : original + 3 copies = 34 883 images, 33 % de malades.
+# Le poids des malades est calculé sur ce manifest (1,99 au lieu de 3,49).
+# Le dataset est déjà augmenté : aucune augmentation en ligne, pas de CLAHE.
+seed: 42
+model:
+  name: resnet18
+  pretrained: true
+  input_strategy: single_channel
+  dropout: 0.2
+  freeze_backbone: false
+data:
+  image_size: 384
+  batch_size: 16
+  num_workers: 4
+  train_manifest: augmented_v7/manifest_v7b.csv
+  augment: false
+training:
+  epochs: 20
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  monitor: roc_auc
+  decision_threshold: 0.5
+  use_amp: true
+  scheduler:
+    name: reduce_on_plateau
+    monitor: loss
+    mode: min
+    factor: 0.5
+    patience: 2
+    min_lr: 0.000001
+outputs:
+  checkpoint: models/classification/v7b/resnet18_best.pt
+  history: artifacts/vision/classification/v7b/history.json
+  curves: artifacts/vision/classification/v7b/training_curves.png

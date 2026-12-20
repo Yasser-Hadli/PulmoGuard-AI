@@ -1,0 +1,35 @@
+# Classification V7a : ResNet18 entraîné sur le train agrandi (configs/augmentation_v7.yaml).
+# Original + 3 copies par radio = 29 888 images, 22 % de malades.
+# Le dataset est déjà augmenté : aucune augmentation en ligne, pas de CLAHE.
+seed: 42
+model:
+  name: resnet18
+  pretrained: true
+  input_strategy: single_channel
+  dropout: 0.2
+  freeze_backbone: false
+data:
+  image_size: 384
+  batch_size: 16
+  num_workers: 4
+  train_manifest: augmented_v7/manifest_v7a.csv
+  augment: false
+training:
+  epochs: 20
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  monitor: roc_auc
+  decision_threshold: 0.5
+  use_amp: true
+  scheduler:
+    name: reduce_on_plateau
+    monitor: loss
+    mode: min
+    factor: 0.5
+    patience: 2
+    min_lr: 0.000001
+outputs:
+  checkpoint: models/classification/v7a/resnet18_best.pt
+  history: artifacts/vision/classification/v7a/history.json
+  curves: artifacts/vision/classification/v7a/training_curves.png

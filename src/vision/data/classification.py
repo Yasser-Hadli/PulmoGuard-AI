@@ -80,12 +80,28 @@ def build_classification_loaders(
     test = make_loader(
         "test", "classification", augment=False, shuffle=False, **common
     )
+    # An exported train set may hold a different share of positives (V7b);
+    # weight the loss with the images actually trained on.
+    balance = (
+        training_class_balance(paths)
+        if train_manifest is None
+        else manifest_class_balance(train.dataset.rows.positive)
+    )
     return ClassificationLoaders(
         train=train,
         validation=validation,
         test=test,
-        balance=training_class_balance(paths),
+        balance=balance,
     )
+
+
+def manifest_class_balance(labels) -> ClassBalance:
+    labels = labels.astype(str)
+    positive = int(labels.eq("True").sum())
+    negative = int(labels.eq("False").sum())
+    if positive + negative != len(labels):
+        raise ValueError("Exported train manifest contains invalid labels")
+    return ClassBalance(positive=positive, negative=negative)
 
 
 def positive_weight_tensor(balance: ClassBalance, device: torch.device) -> torch.Tensor:
