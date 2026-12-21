@@ -18,6 +18,7 @@ COPY rag/requirements.txt /app/rag/requirements.txt
 RUN pip install --upgrade pip && pip install -r /app/rag/requirements.txt
 
 COPY src /app/src
+COPY prompts/agentic /app/prompts/agentic
 COPY data/rag/metadata /data/rag/metadata
 COPY data/rag/eval /data/rag/eval
 

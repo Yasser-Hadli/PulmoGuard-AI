@@ -1,4 +1,55 @@
 services:
+  postgres:
+    profiles: ["app"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pulmoguard}
+      POSTGRES_USER: ${POSTGRES_USER:-pulmoguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulmoguard-local-dev}
+    volumes:
+      - postgres_storage:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      POSTGRES_HOST: postgres
+      QDRANT_URL: http://qdrant:6333
+      RAG_DATA_DIR: /data/rag
+      PULMOGUARD_OLLAMA_URL: ${PULMOGUARD_OLLAMA_URL:-http://host.docker.internal:11434}
+      PULMOGUARD_MCP: ${PULMOGUARD_MCP:-false}
+      PULMOGUARD_MULTIMODAL: ${PULMOGUARD_MULTIMODAL:-false}
+      PULMOGUARD_EXAM_DIR: /data/exams
+      PULMOGUARD_API_PORT: ${PULMOGUARD_API_PORT:-8020}
+      PULMOGUARD_DEMO_DICOM_DIR: /data/dicom-examples
+      POSTGRES_DB: ${POSTGRES_DB:-pulmoguard}
+      POSTGRES_USER: ${POSTGRES_USER:-pulmoguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulmoguard-local-dev}
+    volumes:
+      - postgres_exams:/data/exams
+      - ./data/rag:/data/rag:ro
+      - ./models:/app/models:ro
+      - ${PULMOGUARD_DEMO_DATASET:-./data/vision}:/data/dicom-examples:ro
+    ports:
+      - "127.0.0.1:${PULMOGUARD_API_PORT:-8020}:8020"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8020/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
   qdrant:
     image: qdrant/qdrant:v1.20.2
     container_name: pulmoguard-qdrant
@@ -71,3 +122,5 @@ services:
 volumes:
   qdrant_storage:
   hf_models:
+  postgres_storage:
+  postgres_exams:
