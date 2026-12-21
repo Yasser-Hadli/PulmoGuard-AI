@@ -46,12 +46,32 @@ class DocumentState(TypedDict, total=False):
     result: dict
 
 
+def read_extracted_page(extracted_dir: Path, doc_id: str, page: int) -> list[RetrievedPassage]:
+    path = extracted_dir / f"{doc_id}.json"
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    metadata = document["document"]
+    passages = [
+        RetrievedPassage(
+            id=f"{doc_id}:page:{page}", doc_id=doc_id, page=page,
+            title=metadata["title"], source_url=metadata.get("source_url", ""),
+            text=item["markdown"],
+        )
+        for item in document["pages"] if item["page"] == page
+    ]
+    return passages
+
+
 def build_document_graph(
     planner: QueryIntelligenceAgent,
     rag: RAGSearchTool,
     answer_agent: AnswerAgent,
     metadata_file: Path,
     extracted_dir: Path,
+    *,
+    page_reader: Callable[[str, int], list[RetrievedPassage]] | None = None,
 ):
     def plan(state: DocumentState) -> DocumentState:
         request = state["request"]
@@ -106,20 +126,7 @@ def build_document_graph(
     def read_page(state: DocumentState) -> DocumentState:
         doc_id = state["plan"].doc_id
         page = state["page"]
-        path = extracted_dir / f"{doc_id}.json"
-        try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {"passages": []}
-        metadata = document["document"]
-        passages = [
-            RetrievedPassage(
-                id=f"{doc_id}:page:{page}", doc_id=doc_id, page=page,
-                title=metadata["title"], source_url=metadata.get("source_url", ""),
-                text=item["markdown"],
-            )
-            for item in document["pages"] if item["page"] == page
-        ]
+        passages = page_reader(doc_id, page) if page_reader else read_extracted_page(extracted_dir, doc_id, page)
         return {"passages": passages, "retrieval_attempts": [{
             "doc_id": doc_id, "page": page,
             "passages": [serialize(passage) for passage in passages],

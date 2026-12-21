@@ -2,7 +2,11 @@
 
 PulmoGuard AI est un projet académique sur le pneumothorax. Il réunit une chaîne d’analyse de radiographies thoraciques et un assistant documentaire fondé sur les recommandations BTS 2023. La démonstration vision permet de comparer les versions d’un modèle sur une même radiographie et d’afficher son annotation de référence.
 
-## Lancer la démonstration vision
+## Application PulmoGuard
+
+L’application cible est un site web local React/TypeScript avec FastAPI. L’implémentation est décrite dans le [plan de mise en œuvre](README_IMPLEMENTATION.md). Le [guide agentique](README_AGENTIC.md) décrit le routage des messages et les appels aux modèles, au RAG et à Ollama distant.
+
+## Lancer la démonstration vision existante
 
 Prérequis : Python 3.11, Git LFS et le dataset SIIM–ACR au format DICOM. Placer `dicom-images-train/` et `train-rle.csv` dans le dossier indiqué par `VISION_DATASET_DIR`.
 
@@ -96,7 +100,7 @@ Le RAG indexe huit PDF BTS 2023 sur les maladies pleurales et le pneumothorax. L
 
 ## Architecture agentique
 
-[Workflow LangGraph, agents, prompts et configuration MCP](README_AGENTIC.md)
+[Workflow LangGraph, agents, prompts et configuration MCP](README_AGENTIC.md) · [Plan de mise en œuvre de l’application locale](README_IMPLEMENTATION.md)
 
 ## Organisation et reproduction
 

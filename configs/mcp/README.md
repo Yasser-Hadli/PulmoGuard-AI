@@ -1,11 +1,11 @@
 # MCP documentaire · Contrat d’intégration
 
-[documentary.example.json](documentary.example.json) est un exemple de configuration du **futur client PulmoGuard**. Le module `src.rag.mcp_server` et le chargement des profils restent à implémenter. La configuration est interne à l’application et ses champs doivent être validés au chargement.
+[documentary.example.json](documentary.example.json) décrit le profil stdio. Le backend active le client avec `PULMOGUARD_MCP=true`. Il lance `python -m src.backend.mcp_server` et utilise la configuration RAG du processus. Le fichier JSON sert de référence.
 
 ## Serveur et client
 
 - Utiliser le SDK Python officiel. Épingler une version testée avec le client et laisser le SDK gérer la négociation et l’encodage du protocole.
-- Pour `local_stdio`, le client lance le module avec le Python de l’environnement RAG. Le serveur écrit ses logs sur stderr. Pour `local_http`, le serveur local écoute sur `127.0.0.1:8010`, avec le chemin `/mcp`.
+- Le client lance le module avec le Python du backend. Le serveur écrit ses logs sur stderr.
 - Pour un déploiement distant, placer le serveur derrière HTTPS avec authentification, validation d’Origin et autorisation des appels. Séparer les identités du client MCP et des services en aval. Transmettre les secrets par l’environnement du déploiement.
 - Le serveur reçoit uniquement la requête documentaire et ses paramètres. Le backend doit limiter les données personnelles susceptibles d’apparaître dans du texte libre avant l’appel. Les métadonnées patient et la radio ne sont pas des paramètres de ces outils.
 
@@ -20,7 +20,7 @@ Un passage expose `id`, `doc_id`, `title`, `page`, `section`, `text` et `source_
 
 L’adaptateur MCP de recherche appelle `RAGSearchTool.run` avec un `QueryPlan` typé et validé. Le chemin REST actuel `/tools/rag-search` ne reçoit pas le filtre `doc_id`. Extraire la lecture de page vers une fonction partagée par le graphe et le serveur. Le serveur MCP n’appelle pas le graphe qui l’utilise, ce qui maintient une chaîne d’exécution sans récursion.
 
-## Vérification après implémentation
+## Vérification
 
 1. Avec MCP Inspector, lister les outils puis appeler `rag_search` avec le filtre `bts_a3_air_leak_2023`. Tous les passages retournés doivent appartenir à cette annexe.
 2. Lire la page 2 de l’annexe A3. Tester une page hors limites, un document inconnu et un résultat vide.

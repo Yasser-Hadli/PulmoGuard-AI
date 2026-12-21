@@ -2,61 +2,46 @@
 
 PulmoGuard est un prototype académique organisé par dossier et par conversation. L’ajout ou la sélection d’une radiographie DICOM lance **classification, segmentation et régression** sur le même examen. L’utilisateur peut ensuite explorer les résultats dans le chat ou poser une question documentaire sur les huit PDF BTS 2023.
 
-**État du projet.** Le parcours documentaire LangGraph est disponible via `POST /graph/ask`. Les inférences vision existent dans la démonstration. Le graphe principal, la persistance des dossiers et des exécutions, ainsi que le serveur MCP sont les composants décrits à implémenter. Les fichiers de prompts et de configuration fournis ici spécifient leurs contrats. [Graphe documentaire](src/rag/document_graph.py) · [API RAG](src/rag/api.py) · [Inférence vision](src/vision/pipelines/vision_demo.py)
+**État du projet.** Le parcours documentaire LangGraph est disponible via `POST /graph/ask`. Les inférences vision existent dans la démonstration. Le graphe du chatbot, le stockage des dossiers et examens, le service vision et le point d’entrée MCP stdio sont disponibles dans le backend local. Les fichiers de prompts et de configuration fournis ici spécifient leurs contrats. [Graphe documentaire](src/rag/document_graph.py) · [API RAG](src/rag/api.py) · [Inférence vision](src/vision/pipelines/vision_demo.py)
 
-## 1. Deux circuits déclenchés par l’interface
+## 1. Deux circuits déclenchés par le site web
 
-L’interface envoie un événement explicite. **Importer ou sélectionner une radio appelle le service vision directement**. Envoyer un message appelle le traitement du chat. Un bouton comme « Voir le masque » peut lire le résultat directement via l’API. Seules les demandes en langage naturel nécessitant plusieurs décisions passent par le Planner.
+L’interface est un **site web local React/TypeScript (Vite)**, servi sur le Mac avec FastAPI. PostgreSQL stocke les dossiers, les fils et les sorties. Les DICOM et aperçus restent sur le Mac. Qdrant indexe les PDF BTS. Le desktop exécute Ollama, appelé uniquement par le backend via Tailscale. [Plan de mise en œuvre](README_IMPLEMENTATION.md)
+
+L’interface envoie un événement explicite. **Importer ou sélectionner une radio appelle le service vision directement**. Envoyer un message appelle le traitement du chat. Un bouton comme « Voir le masque » peut lire le résultat directement via l’API. Le routeur de LangGraph choisit les outils utiles à chaque message.
 
 ```mermaid
 flowchart TD
-    START([START]) --> CTX["Charger le contexte autorisé<br/>Dossier, fil, examen actif"]
-    CTX --> EVENT{"Événement"}
-    EVENT -->|DICOM validé ou examen sélectionné| DIRECT["Service vision<br/>Lire les résultats disponibles et lancer les inférences manquantes"]
-    DIRECT --> CARDS["Publier les trois sorties<br/>Une carte dès que son résultat est prêt"]
-    CARDS --> END([END])
-    EVENT -->|Action explicite de l’interface| READ["Lire et afficher la sortie demandée"]
-    READ --> END
-    EVENT -->|Message| INTENT["Query Intelligence<br/>Intentions et références"]
-    INTENT -->|Action simple reconnue| FAST["Route directe<br/>Dossier, résultat existant ou document"]
-    INTENT -->|Demande composée| PLAN["Planner<br/>Tâches et dépendances"]
-    PLAN --> CHECK{"Valider le plan"}
-    FAST --> DISPATCH
-    CHECK -->|Erreur corrigeable, essai disponible| FIX["Plan Repairer"]
-    FIX --> CHECK
-    CHECK -->|Information nécessaire| ASK["Demander une précision"]
-    CHECK -->|Valide| DISPATCH["Exécuter les tâches prêtes"]
-    DISPATCH -->|Si demandés| RECORD["Outils dossier"]
-    DISPATCH -->|Si demandés| VISION["Sous-graphe vision"]
-    DISPATCH -->|Si demandé| DOC["Sous-graphe documentaire"]
-    RECORD --> JOIN["Collecter les résultats"]
-    VISION --> JOIN
-    DOC --> JOIN
-    JOIN -->|Tâches dépendantes restantes| DISPATCH
-    JOIN --> BUILD["Evidence Builder"]
-    BUILD --> VERIFY["Evidence Verifier"]
-    VERIFY -->|Lacune réparable| REPAIR["Evidence Repairer<br/>Une relance documentaire au total"]
-    REPAIR --> DOC
-    VERIFY -->|Éléments disponibles| RESPOND["Présenter les résultats<br/>Agent de réponse pour les messages"]
-    RESPOND --> CITE{"Citations et valeurs valides ?"}
-    CITE -->|Oui| SAVE["Enregistrer les résultats et le message"]
-    CITE -->|Correction disponible| REDO["Réviser avec les mêmes éléments"]
-    REDO --> CITE
-    CITE -->|Révision épuisée| SAFE["Afficher les éléments vérifiés"]
-    SAFE --> SAVE
-    ASK --> SAVE
-    SAVE --> END
+    START([Événement du site React]) --> ROUTE{Action}
+    ROUTE -->|Importer ou sélectionner| EXAM[Créer ou retrouver l’examen]
+    EXAM --> V8[Classification V8]
+    V8 --> V9[Segmentation V9 et filtre V8]
+    V9 --> REG[Régression V7b_ft]
+    V8 --> OUT[Enregistrer et afficher les sorties disponibles]
+    V9 --> OUT
+    REG --> OUT
+    ROUTE -->|Envoyer un message| CTX[Résoudre le dossier, le fil et l’examen]
+    CTX --> PLAN[LangGraph · Query Intelligence]
+    PLAN --> EXEC[Exécution des outils autorisés]
+    EXEC -->|Question simple| LOCAL[Lecture PostgreSQL et calculs]
+    EXEC -->|Question documentaire| DOC[Sous-graphe RAG ou outil MCP]
+    EXEC -->|Description consentie| VLM[Ollama vision-langage]
+    LOCAL --> SAVE[Assembler et enregistrer la réponse du chat]
+    DOC --> SAVE
+    VLM --> SAVE
+    OUT --> FIN([Site React])
+    SAVE --> FIN
 ```
 
-Pour les demandes composées du chat, le plan est un petit graphe de tâches acyclique. LangGraph exécute en parallèle les tâches prêtes, attend uniquement celles qu’il a lancées, puis débloque les tâches qui dépendent de leurs résultats. Une tâche échouée débloque la collecte sous forme d’erreur structurée. Une tâche qui exigeait ce résultat passe à l’état `skipped`. Les autres résultats restent disponibles.
+Le routage du chat produit une liste typée de tâches. Une demande mixte exécute les tâches indépendantes en parallèle, puis assemble leurs blocs de réponse. Les demandes simples suivent des règles déterministes. Le Planner LLM libre et la réparation générale d’un plan restent des extensions d’architecture. Le sous-graphe documentaire inclut déjà la relance bornée de recherche ou de rédaction.
 
 ## 2. Dès l’arrivée d’une radiographie
 
 1. Le backend contrôle le dossier et valide le DICOM. Il crée un examen ou récupère l’`exam_id` de la radio de test sélectionnée. Une fois le fichier enregistré, l’interface reçoit l’état initial et peut afficher l’aperçu dès qu’il est prêt.
 2. Le backend déclenche **les appels Python directs** de classification, segmentation et régression. Cette route effectue seulement la validation, la lecture du cache et les inférences nécessaires. Elle ne passe ni par LangGraph, ni par un Planner, un LLM, le RAG ou MCP.
-3. Les trois modèles partagent les pixels décodés du même `exam_id`, puis chacun applique son prétraitement. Les checkpoints sont chargés une fois par processus d’inférence. On compare l’exécution séquentielle et la concurrence bornée sur le matériel cible avant de retenir le mode le plus rapide en charge.
-4. Si une sortie est déjà disponible, le backend la renvoie immédiatement. Sinon, il renvoie le `run_id` d’une analyse en cours, ou en lance une. Chaque sortie est enregistrée par **examen, version du DICOM, checkpoint, prétraitement et paramètres d’inférence**. Une contrainte d’unicité ou un verrou évite de démarrer plusieurs fois le même calcul.
-5. L’interface affiche **chaque carte dès qu’elle est disponible**, sans attendre les deux autres, et associe chaque événement à son `exam_id` et à son `run_id`. Un flux d’événements peut publier les mises à jour, avec une lecture périodique du statut comme solution simple de démarrage ou de reprise.
+3. Les trois modèles partagent les pixels décodés du même `exam_id`, puis chacun applique son prétraitement. Les checkpoints sont chargés une fois par processus d’inférence. L’ordre pour un examen est **V8, puis V9, puis V7b_ft**. Publier chaque sortie dès qu’elle est enregistrée. En cas d’échec d’une étape, poursuivre les étapes suivantes quand leurs entrées sont disponibles.
+4. Si une sortie est déjà disponible, le backend la renvoie immédiatement. Sinon, il renvoie le statut de l’examen et lance ou réutilise sa tâche d’analyse. Chaque sortie est enregistrée par **examen, version du DICOM, checkpoint, prétraitement et paramètres d’inférence**. Une contrainte d’unicité ou un verrou évite de démarrer plusieurs fois le même calcul.
+5. L’interface affiche **chaque carte dès qu’elle est disponible**, sans attendre les deux autres, et associe chaque événement à son `exam_id` et à la version du pipeline. Un flux d’événements peut publier les mises à jour, avec une lecture périodique du statut comme solution simple de démarrage ou de reprise.
 
 | Nœud vision | Outil | Sortie et usage |
 |---|---|---|
@@ -65,7 +50,7 @@ Pour les demandes composées du chat, le plan est un petit graphe de tâches acy
 | Mesure et rendu | `render_mask(exam_id, mask_ref)` | Aperçu PNG et fraction de l’image couverte par le masque, calculée en excluant le padding. L’annotation RLE, si disponible, peut être affichée en comparaison. |
 | Régression | `estimate_surface(exam_id)` | Estimation indépendante de la fraction de l’image couverte, en pourcentage. |
 
-Les trois modèles s’exécutent même si le classifieur renvoie une classe négative. Le chat distingue `mask_empty` d’un échec `unavailable`. Un désaccord entre le classifieur et le masque reste visible. Les pourcentages de surface concernent la projection radiographique 2D. Ils ne sont pas une mesure du volume pulmonaire ni un indice de gravité.
+Les trois modèles s’exécutent même si le classifieur renvoie une classe négative. Le chat distingue `mask_empty` (masque vide), `mask_suppressed` (masque retiré par le filtre) et `unavailable` (calcul indisponible). Si V8 échoue, conserver le masque brut et signaler que le filtre est indisponible. Un désaccord entre le classifieur et le masque reste visible. Les pourcentages de surface concernent la projection radiographique 2D. Ils ne sont pas une mesure du volume pulmonaire ni un indice de gravité.
 
 ## 3. Agents, nœuds et outils autorisés
 
@@ -95,7 +80,7 @@ Le **Plan Repairer** intervient avant une exécution. L’**Evidence Repairer** 
 | `response` | Texte, références d’images, sources, états partiels et éventuelle question de clarification. |
 | `trace` | Nœuds exécutés, versions des prompts, identifiants des éléments de contexte, statuts et durées. |
 
-Le backend conserve les dossiers, examens, conversations, résultats et références de fichiers dans la base applicative. Le DICOM et les aperçus restent dans un stockage de fichiers protégé. Qdrant contient le **corpus BTS**. L’indexation s’effectue en amont du chat, à partir des PDF extraits avec Docling, des chunks et de leurs métadonnées. Chaque lecture de dossier ou d’examen est contrôlée côté serveur, y compris lors d’une relance ou d’une lecture depuis le cache. Le contexte de conversation se limite au fil autorisé. Les journaux techniques utilisent des identifiants opaques et évitent les noms, dates de naissance, pixels et textes de conversation. La trace détaillée par demande est soumise aux mêmes droits d’accès que la conversation. Un flux HTTP peut publier des événements de progression par nœud, identifiés par le `run_id`. Les checkpoints LangGraph peuvent servir à reprendre une exécution. La base applicative reste la source du dossier et des messages.
+Le backend conserve les dossiers, examens, conversations, résultats et références de fichiers dans la base applicative. Le DICOM et les aperçus restent dans un stockage de fichiers protégé. Qdrant contient le **corpus BTS**. L’indexation s’effectue en amont du chat, à partir des PDF extraits avec Docling, des chunks et de leurs métadonnées. Chaque lecture de dossier ou d’examen est contrôlée côté serveur, y compris lors d’une relance ou d’une lecture depuis le cache. Le contexte de conversation se limite au fil autorisé. Les journaux techniques utilisent des identifiants opaques et évitent les noms, dates de naissance, pixels et textes de conversation. La trace détaillée par demande est soumise aux mêmes droits d’accès que la conversation. Le site actualise les états par lecture périodique. PostgreSQL conserve les résultats et le worker reprend les examens interrompus au redémarrage. La base applicative reste la source du dossier et des messages.
 
 ### Exemple de plan pour un message mixte
 
@@ -117,15 +102,13 @@ Le Dispatcher peut démarrer `mask` et `sources` ensemble. `overlay` attend le m
 
 L’interprète reçoit **deux types de données**. Les valeurs calculées pour l’examen viennent des outils vision. Les métriques globales viennent du registre d’évaluation et sont liées à une version, une configuration et un split. Le [registre de référence](configs/agentic_model_reference.json) reprend le manifeste et les rapports vérifiés. Il documente également les métriques de classification issues de rapports locaux. Un checkpoint réentraîné sur l’autre machine obtient une nouvelle identité et des métriques mises à jour après évaluation. Tant que cette association n’existe pas, les métriques du nouveau checkpoint restent indisponibles.
 
-| Modèle de référence | Paramètres de la démo actuelle | Résultats sur le test interne |
+| Modèle cible | Paramètres de la démo intégrée dans `main` | Métrique rapportée sur le test interne |
 |---|---|---|
-| **ResNet18 V3B** | Seuil `0.629054069519043` | ROC-AUC **0,901**, rappel **73,4 %**, précision **64,1 %**, F1 **0,684**. Matrice **262 VP, 95 FN, 147 FP, 1 098 VN**. |
-| **U-Net V4** | Grille de sortie **384 × 384**, seuil par pixel **0,30**, minimum **128 pixels** par composante | Dice moyen sur les 357 radios positives **0,361**, IoU **0,252**, Dice des petites zones **0,227**. Un masque a été prédit sur **773 des 1 245 radios négatives**. |
-| **ResNet18 régression V2** | Surface exprimée en pourcentage de l’image | MAE **0,252 point de pourcentage** sur l’ensemble, **0,857 point** sur les positives. Biais moyen sur les positives **−0,620 point**. |
+| **ResNet18 V8** | Seuil de classification **0,1265** | ROC-AUC **0,917**, sensibilité **86,6 %**, spécificité **84,1 %**. |
+| **U-Net V9 filtré par V8** | Grille **384 × 384**, seuil par pixel **0,30**, minimum **128 pixels** par composante. Filtre V8 au seuil **0,0555**. | Dice positif **0,464**, **24** positifs sans masque et **413** masques sur des radios négatives. |
+| **ResNet18 régression V7b_ft** | Surface exprimée en pourcentage de l’image 2D | MAE équilibrée **0,432 point de pourcentage**. |
 
-Les chiffres du classifieur ci-dessus correspondent au seuil de la démo. Le seuil **0,7648474574** appartient à une autre expérience, sélectionnée pour atteindre environ **80,1 % de rappel en validation**. L’agent doit préciser le seuil et le split avant de comparer deux mesures. Le score d’une radio est présenté comme **un score du modèle**. La MAE est une moyenne de test et ne donne pas une marge d’erreur pour la radio affichée. [Manifeste](vision/demo_release.json) · [Segmentation V4](artifacts/vision/segmentation/v4/test/metrics.json) · [Régression V2](artifacts/vision/regression/v2/test/metrics.json)
-
-**Exemple fictif.** Pour un score de **0,84**, un seuil de **0,629**, une surface du masque de **3,2 %** et une estimation de **2,8 %**, la réponse peut dire : « Le score de classification dépasse le seuil du modèle. Le masque couvre 3,2 % de la radiographie. Le régresseur estime cette surface à 2,8 %, soit 0,4 point de moins. » Le calcul de l’écart est fourni à l’agent par le backend. Les sorties restent des prédictions du prototype.
+Le seuil de classification V8 et le seuil du filtre ont des fonctions différentes. Avec un score de **0,08**, le classifieur affiche « négatif » au seuil **0,1265**, et le filtre laisse passer une zone proposée par V9 au seuil **0,0555**. Le backend calcule la surface du masque et l’écart avec le régresseur. L’agent expose ces mesures avec leurs unités. Le registre en vigueur doit correspondre aux checkpoints réellement chargés. Les résultats V3B/V4/V2 du registre historique servent aux comparaisons. [Rapport V7–V9](docs/vision_v7_rapport.md) · [Manifeste cible sur main](https://github.com/Yasser-Hadli/PulmoGuard-AI/blob/e226659671f64d63beca1548d637b3098cf53338/vision/demo_release.json)
 
 ## 6. Provenance de la réponse et trace des passages
 
@@ -134,7 +117,7 @@ Les chiffres du classifieur ci-dessus correspondent au seuil de la démo. Le seu
 3. **Citations finales** · La réponse ne peut référencer que les alias disponibles pour cette génération. Chaque citation se résout vers le PDF, la page et le passage.
 4. **Support de l’affirmation** · Le contrôle des alias existe dans le graphe actuel. Le vérificateur sémantique proposé évalue si le passage justifie effectivement la phrase. Ses verdicts doivent être évalués sur des exemples annotés avant d’être utilisés comme garantie de qualité.
 
-Le graphe actuel expose ces étapes sous `retrieval_attempts`, `selected_passages`, `generation_attempts[].context` et `cited_passages`. Pour le futur graphe principal, les sorties vision sont assemblées sous des champs structurés séparés des citations BTS. La réponse peut rendre ensemble les deux types de résultats sans présenter un extrait BTS comme preuve d’une prédiction sur une radio.
+Le graphe actuel expose ces étapes sous `retrieval_attempts`, `selected_passages`, `generation_attempts[].context` et `cited_passages`. Dans le graphe principal, les sorties vision sont assemblées sous des champs structurés séparés des citations BTS. La réponse peut rendre ensemble les deux types de résultats sans présenter un extrait BTS comme preuve d’une prédiction sur une radio.
 
 ## 7. MCP dans le déploiement
 
@@ -145,7 +128,7 @@ Le premier serveur MCP est **documentaire**. Il expose `rag_search` et, après i
 | `rag_search` | `query`, `mode`, `doc_id` facultatif, `candidate_k`, `top_k` | Passages structurés avec `id`, `doc_id`, `title`, `page`, `text`, `source_url`, et durées |
 | `read_document_page` | `doc_id` et `page` entière à partir de 1 | Page extraite, titre, texte et référence au document |
 
-Le serveur valide les tailles, les modes et les identifiants contre le catalogue. Le filtre documentaire doit arriver jusqu’aux deux branches Qdrant. La phase locale utilise **stdio**. Un service partagé utiliserait **Streamable HTTP** sur `/mcp` avec contrôles d’accès, validation d’Origin, autorisations et timeouts. Les profils sont des exemples. Le module serveur et l’adaptateur client doivent être implémentés avant de les lancer. [Configuration et contrats MCP](configs/mcp/README.md) · [Transports MCP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [SDK Python MCP](https://github.com/modelcontextprotocol/python-sdk)
+Le serveur valide les tailles, les modes et les identifiants contre le catalogue. Le filtre documentaire doit arriver jusqu’aux deux branches Qdrant. La phase locale utilise **stdio**. Un service partagé utiliserait **Streamable HTTP** sur `/mcp` avec contrôles d’accès, validation d’Origin, autorisations et timeouts. Les profils sont des exemples. Le serveur stdio et le client sont intégrés. Activer le parcours MCP avec `PULMOGUARD_MCP=true`. Le transport HTTP partagé reste une extension. [Configuration et contrats MCP](configs/mcp/README.md) · [Transports MCP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [SDK Python MCP](https://github.com/modelcontextprotocol/python-sdk)
 
 ## 8. Cas d’usage et comportement attendu
 
@@ -177,9 +160,39 @@ Le serveur valide les tailles, les modes et les identifiants contre le catalogue
 
 - **Visibilité.** Mesurer le temps jusqu’à l’aperçu, le temps jusqu’au premier résultat et le temps jusqu’aux trois résultats. Pour le chat, mesurer séparément une action sur des sorties déjà calculées et une question documentaire.
 - **Diagnostic.** Ventiler transfert, décodage DICOM, file d’attente, prétraitement, inférence par modèle, rendu et enregistrement. Mesurer sur la machine de déploiement avec modèle froid, modèle chargé, cache résultat et plusieurs examens simultanés.
-- **Acceptation.** Vérifier avec la trace technique qu’un import valide déclenche bien les trois modèles sur le même examen, avec zéro appel Planner, LLM, RAG ou MCP. Vérifier qu’une sortie lente ne retarde pas l’affichage des autres. Comparer la médiane et le 95e percentile des configurations testées avant de fixer un objectif chiffré.
+- **Acceptation.** Vérifier avec la trace technique qu’un import valide déclenche bien les trois modèles sur le même examen, avec zéro appel Planner, LLM, RAG ou MCP. Vérifier que chaque sortie déjà prête s’affiche avant la fin de l’analyse. Comparer la médiane et le 95e percentile des configurations testées avant de fixer un objectif chiffré.
 
-## 9. Mise en place et vérification
+## 9. Routage concret du chat
+
+| Demande | Étapes | Appel Ollama |
+|---|---|---|
+| « Quelles radios contient ce dossier ? » | Lire PostgreSQL et renvoyer la liste | Aucun |
+| « Montre le masque » | Résoudre l’examen actif, lire et afficher son masque | Aucun |
+| « Compare les surfaces » | Lire les deux mesures du même examen, calculer l’écart en points de pourcentage côté backend | Aucun pour afficher les valeurs et l’écart |
+| « Explique ce score » | Lire le score et son seuil. Utiliser l’interprète vision seulement si une explication libre est demandée | Génération facultative |
+| « Montre la page 2 de l’annexe A3 » | Résoudre le document et lire la page extraite | Aucun en consultation directe |
+| « Que dit le BTS sur ce résultat ? » | Résoudre l’examen, déduire le sujet à partir des sorties disponibles, récupérer des passages BTS, puis produire une synthèse citée | Embedding pour la recherche hybride, génération pour la synthèse |
+| « Montre le masque et cherche dans l’annexe A3 » | Lire le résultat et rechercher les passages indépendamment, puis présenter les deux résultats | Uniquement pour la partie documentaire si nécessaire |
+| « Décris ce que tu vois sur l’image » | Appeler `describe_exam_image` si le mode multimodal est activé et que l’envoi de l’aperçu est autorisé dans le chat | Appel vision-langage à la demande |
+
+Pour une question BTS contextualisée, le RAG reçoit **le sujet de recherche et les filtres documentaires**, par exemple « pneumothorax, évaluation initiale, BTS 2023 ». Il récupère le texte des PDF. Les conclusions documentaires sont présentées avec leurs citations, dans un bloc distinct de la prédiction vision. Si la question dépend d’un contexte que l’image et les résultats ne fournissent pas, demander la précision ou répondre au niveau général du guide.
+
+### Mode multimodal sur demande
+
+L’outil activable avec `PULMOGUARD_MULTIMODAL=true` dispose de deux modes. `original` transmet seulement l’aperçu de la radio et la question. `overlay` transmet l’original et la superposition identifiés séparément, avec les seules mesures utiles déjà calculées côté backend. Le prompt demande une description observable, des repères à l’écran et une indication d’incertitude lorsque la zone n’est pas visible. La description est séparée des résultats calculés par les trois modèles. Le transfert d’un aperçu vers le desktop exige que le mode soit activé et demandé pour cet examen. Utiliser des images non identifiantes pour la démo.
+
+## 10. Ollama distant et latence
+
+Le backend appelle l’API Ollama du desktop via Tailscale. Le navigateur communique avec FastAPI sur le Mac. La configuration actuelle `OLLAMA_URL` est utilisée pour la génération et les embeddings BGE-M3. Le modèle d’embedding doit rester compatible avec les vecteurs déjà indexés. Les accès et réglages du serveur restent côté backend. [Connexion et configuration](README_IMPLEMENTATION.md#connexion-à-ollama-via-tailscale) · [API Ollama](https://docs.ollama.com/api/chat)
+
+| Mesure sur le desktop | Premier texte | Réponse complète |
+|---|---:|---:|
+| Prompt court en streaming, modèle à charger | 3,94 s | 5,20 s |
+| Même prompt, modèle déjà chargé | 0,07 s | 1,32 s |
+
+Ces chiffres concernent Qwen 3.5 9B sur un exemple fictif, hors RAG. Un premier essai distinct avait pris 32,6 s. Pour la démo, prévoir le préchargement et `keep_alive: "10m"`, limiter le contexte aux passages utiles et éviter les appels LLM pour la lecture de résultats. Avant l’intégration, mesurer une requête RAG complète avec BGE-M3 et Qwen pour vérifier l’effet des chargements successifs. Le chemin documentaire validé peut afficher l’état de la recherche ou les sources disponibles pendant la rédaction. Le statut final « réponse vérifiée » arrive après le contrôle des citations. [Durée de maintien en mémoire Ollama](https://docs.ollama.com/faq#how-do-i-keep-a-model-loaded-in-memory-or-unload-it-immediately)
+
+## 11. Mise en place et vérification
 
 | Étape | À réaliser et à valider |
 |---|---|

@@ -16,3 +16,8 @@ artifacts/
 models/**/*.pt
 models/**/*.pth
 models/**/*.onnx
+
+# Local application storage and frontend build
+/data/exams/
+/web/node_modules/
+/web/dist/
