@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, select, text
@@ -19,7 +20,8 @@ from .database import SessionFactory
 from .exams import demo_router, router as exam_router
 from .imaging import VisionWorker, exam_dir
 from .mcp_client import document_tool_session
-from .models import Account, AdminAccess, Conversation, Exam, Message, PatientFolder
+from .models import Account, Conversation, Exam, Message, PatientFolder, Report
+from .reports import router as report_router
 from .schemas import (
     ConversationRead,
     FolderCreate,
@@ -48,6 +50,7 @@ app = FastAPI(title="PulmoGuard AI · API locale", version="0.2.0", lifespan=lif
 app.include_router(auth_router)
 app.include_router(exam_router)
 app.include_router(demo_router)
+app.include_router(report_router)
 MESSAGE_ROUTE = "/folders/{folder_id}/conversations/{conversation_id}/messages"
 
 
@@ -66,6 +69,21 @@ async def enforce_local_write_origin(request: Request, call_next):
         response.headers["Cache-Control"] = "private, no-store"
     return response
 
+
+FIELD_MESSAGES = {
+    "username": "L’identifiant doit contenir 3 à 80 caractères : lettres sans accent, chiffres, point, tiret, _ ou @, sans espace.",
+    "password": "Le mot de passe doit contenir entre 12 et 128 caractères.",
+    "new_password": "Le nouveau mot de passe doit contenir entre 12 et 128 caractères.",
+    "display_name": "Le nom affiché doit contenir entre 1 et 100 caractères.",
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def explain_invalid_field(_: Request, exc: RequestValidationError):
+    """Name the invalid field in French, without sending back the submitted value."""
+    fields = [str(error["loc"][-1]) for error in exc.errors()]
+    known = next((FIELD_MESSAGES[field] for field in fields if field in FIELD_MESSAGES), None)
+    return JSONResponse({"detail": known or f"Valeur invalide : {', '.join(dict.fromkeys(fields))}."}, status_code=422)
 
 
 @app.get("/health")
@@ -127,6 +145,7 @@ def delete_folder(folder_id: UUID) -> dict[str, bool]:
                                         .where(Conversation.folder_id == folder_id).with_for_update()).all()
         session.execute(delete(Message).where(Message.conversation_id.in_(conversations)))
         session.execute(delete(Conversation).where(Conversation.folder_id == folder_id))
+        session.execute(delete(Report).where(Report.exam_id.in_([exam.id for exam in exams])))
         session.execute(delete(Exam).where(Exam.folder_id == folder_id))
         session.execute(delete(PatientFolder).where(PatientFolder.id == folder_id))
     files_removed = True
@@ -141,11 +160,9 @@ def delete_folder(folder_id: UUID) -> dict[str, bool]:
     return {"files_removed": files_removed}
 
 
-@app.get("/folders/{folder_id}/conversations")
-def list_conversations(folder_id: UUID, account: AccountRead = Depends(folder_access)) -> list[ConversationRead]:
-    with SessionFactory.begin() as session:
-        if account.role == "admin":
-            session.add(AdminAccess(admin_id=account.id, folder_id=folder_id))
+@app.get("/folders/{folder_id}/conversations", dependencies=[Depends(folder_access)])
+def list_conversations(folder_id: UUID) -> list[ConversationRead]:
+    with SessionFactory() as session:
         if session.get(PatientFolder, folder_id) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Dossier introuvable")
         query = select(Conversation).where(Conversation.folder_id == folder_id)

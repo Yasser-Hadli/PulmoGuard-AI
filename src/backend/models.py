@@ -2,8 +2,8 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    JSON, CheckConstraint, DateTime, ForeignKey, Identity, Index, Integer, String,
-    Text, UniqueConstraint, func, text,
+    JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Identity, Index, Integer, String,
+    Text, UniqueConstraint, func, text, true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -69,6 +69,7 @@ class Account(Base):
     display_name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(160))
     role: Mapped[str] = mapped_column(String(10))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class LoginSession(Base):
@@ -80,9 +81,36 @@ class LoginSession(Base):
 
 
 class AdminAccess(Base):
+    """Journal of what the administrator read or changed. Rows outlive the folders they name."""
+
     __tablename__ = "admin_access"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     admin_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
-    folder_id: Mapped[UUID] = mapped_column(index=True)
-    accessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    folder_id: Mapped[UUID | None] = mapped_column(index=True)
+    doctor_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"), index=True)
+    action: Mapped[str] = mapped_column(String(40), default="conversations", server_default="conversations")
+    accessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class Report(Base):
+    """Preliminary report of one exam. A doctor edits the draft, then validates it once."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'validated')", name="ck_reports_status"),
+        CheckConstraint("opinion IN ('pending', 'agree', 'disagree', 'uncertain')", name="ck_reports_opinion"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    exam_id: Mapped[UUID] = mapped_column(ForeignKey("exams.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    opinion: Mapped[str] = mapped_column(String(10), default="pending")
+    content: Mapped[str] = mapped_column(Text)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    results: Mapped[dict] = mapped_column(JSON, default=dict)
+    author_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    validated_by: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

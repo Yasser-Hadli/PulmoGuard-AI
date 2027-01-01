@@ -2,37 +2,10 @@ from datetime import date
 import time
 from uuid import UUID, uuid4
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, func, select
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import event, func, select
 
 from src.backend import api, auth, chat_routes, exams
-from src.backend.models import AdminAccess, Base, Conversation, Exam, PatientFolder
-
-
-@pytest.fixture
-def client(monkeypatch):
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False},
-    )
-    Base.metadata.create_all(engine)
-    sessions = sessionmaker(engine)
-    for module in (api, auth, chat_routes, exams):
-        monkeypatch.setattr(module, "SessionFactory", sessions)
-    monkeypatch.setattr(auth, "_login_attempts", {})
-    # Exercise the session and account logic without expensive password derivation in each fixture.
-    monkeypatch.setattr(auth, "password_digest", lambda password, salt: auth.sha256(salt + password.encode()).hexdigest())
-    auth.store_account(auth.AccountCreate(username="doctor-one", display_name="Médecin 1",
-                                         password="test-password-one"), "doctor")
-    monkeypatch.setattr(api.app.state, "enable_vision_worker", False, raising=False)
-    with TestClient(api.app, raise_server_exceptions=False) as test_client:
-        assert test_client.post("/auth/login", json={
-            "username": "doctor-one", "password": "test-password-one",
-        }).status_code == 200
-        yield test_client, sessions
-    engine.dispose()
+from src.backend.models import AdminAccess, Conversation, Exam, PatientFolder
 
 
 def create_folder(client, name="Patient"):
@@ -223,8 +196,9 @@ def test_admin_sees_doctor_records_and_radios_but_cannot_write(client, monkeypat
     assert http.post(history, json={"content": "Modification interdite"}).status_code == 403
     assert http.post(history.removesuffix("/messages") + "/chat", json={"content": "Question"}).status_code == 403
     with sessions() as session:
-        access = session.scalar(select(AdminAccess))
-        assert (access.admin_id, access.folder_id) == (admin.id, UUID(first["folder_id"]))
+        entries = session.scalars(select(AdminAccess)).all()
+        assert {(entry.admin_id, entry.folder_id) for entry in entries} == {(admin.id, UUID(first["folder_id"]))}
+        assert sorted(entry.action for entry in entries) == ["conversations", "image", "messages"]
 
     legacy = uuid4()
     with sessions.begin() as session:
@@ -235,10 +209,10 @@ def test_admin_sees_doctor_records_and_radios_but_cannot_write(client, monkeypat
     assert second.status_code == 201
     second_id = second.json()["id"]
     assert [folder["id"] for folder in http.get("/admin/unassigned-folders").json()] == [str(legacy)]
-    assignment = f"/admin/unassigned-folders/{legacy}"
+    assignment = f"/admin/folders/{legacy}/owner"
     assert http.patch(assignment, json={"doctor_id": str(admin.id)}).status_code == 404
     assert http.patch(assignment, json={"doctor_id": second_id}).status_code == 204
-    assert http.patch(assignment, json={"doctor_id": doctor["id"]}).status_code == 409
+    assert http.patch(assignment, json={"doctor_id": second_id}).status_code == 409
     assert http.post("/auth/login", json={"username": "doctor-two", "password": "test-password-two"}).status_code == 200
     assert [folder["id"] for folder in http.get("/folders").json()] == [str(legacy)]
     assert http.get(history).status_code == 404
