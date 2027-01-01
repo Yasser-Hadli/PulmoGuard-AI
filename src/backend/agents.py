@@ -93,6 +93,7 @@ CLINICAL = re.compile(
 )
 FOLLOW_UP = re.compile(r"^(et|mais|alors|donc|ok|oui|non|sinon|pourquoi|dans ce cas|pour (?:le|la|les|un|une))\b|"
                        r"\b(ca|cela|celui-ci|celle-ci|le meme|la meme)\b")
+REFERENCE = re.compile(r"\b(ca|cela|celui-ci|celle-ci|le meme|la meme|ce cas|cette (?:option|methode|technique))\b")
 
 
 class Plan(BaseModel):
@@ -105,14 +106,22 @@ def is_follow_up(question: str, history: list[dict]) -> bool:
     return bool(history) and (bool(FOLLOW_UP.search(plain)) or len(plain.split()) <= 3)
 
 
+def stands_alone(question: str) -> bool:
+    """« Et quand peut-il reprendre l’avion ? » names its own subject, unlike « Et pour un secondaire ? »."""
+    plain = normalized(question)
+    return len(plain.split()) >= 6 and bool(CLINICAL.search(plain)) and not REFERENCE.search(plain)
+
+
 def last_question(history: list[dict]) -> str:
     return next((item["content"] for item in reversed(history) if item["role"] == "user"), "")
 
 
 def merge_question(question: str, history: list[dict]) -> str:
     """Keep the previous question next to a follow-up that does not stand alone."""
+    if stands_alone(question):
+        return question
     previous = last_question(history)
-    return f"{previous[:450]}\nPrécision demandée : {question[:400]}" if previous else question
+    return f"{question[:400]}\n(Sujet de la question précédente : {previous[:450]})" if previous else question
 
 
 def rule_plan(question: str) -> tuple[list[str], bool]:
@@ -157,7 +166,7 @@ def plan_message(state: dict, model: LanguageModel | None) -> dict:
             if "greeting" in names and len(names) > 1:
                 names.remove("greeting")
             resolved = question
-            if follow_up:
+            if follow_up and not stands_alone(question):
                 unchanged = normalized(plan.question).strip(" ?.!") == normalized(question).strip(" ?.!")
                 resolved = merge_question(question, history) if unchanged else plan.question
             return {"task_names": names, "resolved_question": resolved, "planner": "llm"}

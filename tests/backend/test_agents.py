@@ -88,3 +88,14 @@ def test_status_names_a_missing_model(monkeypatch):
         200, json={"models": [{"name": "bge-m3:latest"}]}, request=request))
     assert agents.LanguageModel("http://ollama", "qwen").status("bge-m3") == {
         "reachable": True, "missing": ["qwen"], "ready": False}
+
+
+def test_follow_up_with_its_own_subject_does_not_repeat_the_previous_question():
+    history = [{"role": "user", "content": "La prise en charge ambulatoire est-elle recommandée ?"}]
+    question = "Et quand le patient peut-il reprendre l’avion ?"
+    plan = plan_message({"question": question, "history": history}, None)
+    assert plan["task_names"] == ["documentation"] and plan["resolved_question"] == question
+    model = Model(Plan(agents=["documentation"], question=history[0]["content"] + " " + question))
+    assert plan_message({"question": question, "history": history}, model)["resolved_question"] == question
+    short = plan_message({"question": "Dans ce cas, quel suivi ?", "history": history}, None)["resolved_question"]
+    assert short.startswith("Dans ce cas") and history[0]["content"] in short
