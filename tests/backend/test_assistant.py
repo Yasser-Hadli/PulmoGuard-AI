@@ -1,4 +1,13 @@
-from src.backend.assistant import annex_topic, graph, plan, vision_block
+import pytest
+
+from src.backend import assistant as chat
+from src.backend.agents import rule_plan
+from src.backend.assistant import annex_topic, graph, vision_block
+
+
+@pytest.fixture(autouse=True)
+def no_language_model(monkeypatch):
+    monkeypatch.setattr(chat, "chat_model", lambda: None)
 
 
 def test_mask_request_is_routed_to_local_results():
@@ -8,8 +17,8 @@ def test_mask_request_is_routed_to_local_results():
 
 
 def test_mixed_question_plans_independent_tools():
-    result = plan({"question": "Affiche le masque et cherche dans l’annexe A3"})
-    assert result["task_names"] == ["vision", "documentation"]
+    agents, _ = rule_plan("Affiche le masque et cherche dans l’annexe A3")
+    assert agents == ["vision", "documentation"]
 
 
 def test_vision_explains_suppression_and_preserves_backend_numbers():
@@ -24,7 +33,7 @@ def test_vision_explains_suppression_and_preserves_backend_numbers():
     }
     block = vision_block({"exam": exam})
     assert "masque retiré" in block["text"]
-    assert "-2.80" in block["text"]
+    assert "-2,80" in block["text"]
     assert block["image"] == "/mask.png"
 
 
@@ -35,7 +44,7 @@ def test_annex_scope_is_distinct_from_a_specific_question():
 
 
 def test_model_metrics_are_routed_to_the_registry():
-    assert plan({"question": "Quelles sont les métriques des modèles ?"})["task_names"] == ["metrics"]
+    assert rule_plan("Quelles sont les métriques des modèles ?")[0] == ["metrics"]
 
 
 def test_documentary_search_falls_back_to_local_passages(monkeypatch):
