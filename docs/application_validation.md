@@ -25,7 +25,7 @@ Ces chiffres sont les sorties d’un examen de test. Les modèles restent évalu
 - Mode vision-langage testé avec Qwen2.5-VL sur un cercle synthétique, après autorisation de transférer l’aperçu. L’appel sans cette autorisation est refusé.
 - Réouverture du dossier après redémarrage de PostgreSQL et FastAPI. Les messages et résultats sont retrouvés.
 
-**Vérifications automatisées.** 66 tests backend, vision et RAG, compilation TypeScript/Vite et contrôle de cohérence Alembic avec PostgreSQL.
+**Vérifications automatisées.** 95 tests backend, vision et RAG, compilation TypeScript/Vite et contrôle de cohérence Alembic avec PostgreSQL.
 
 **Temps observés.** La sélection d’un examen déjà calculé a pris environ 0,32 s. Une réponse documentaire a pris environ 8,5 secondes lors d’un essai réel via MCP et Ollama. Une description synthétique a pris moins d’une seconde avec le modèle déjà chargé. Le premier appel multimodal a renvoyé un état indisponible. Après chargement du modèle, le même parcours a produit une description. Le délai d’inférence est plafonné et un état d’expiration explicite est affiché.
 

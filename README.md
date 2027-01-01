@@ -51,7 +51,7 @@ OLLAMA_URL=http://host.docker.internal:11434
 EMBEDDING_MODEL=bge-m3
 ```
 
-`PULMOGUARD_OLLAMA_URL` est utilisée par le chat web pour les embeddings et la rédaction. `OLLAMA_URL` et `EMBEDDING_MODEL` sont utilisées par le service RAG autonome, notamment pour indexer le corpus. Si Ollama tourne sur une autre machine par Tailscale, mettre l’adresse privée du serveur dans les deux URL. Le modèle d’embeddings doit rester cohérent entre l’indexation et la recherche.
+`PULMOGUARD_OLLAMA_URL` est utilisée par le chat web pour les embeddings, le planificateur, la rédaction et le vérificateur. Elle doit viser la machine où Ollama tourne réellement : si elle ne répond pas, le chat affiche un bandeau qui nomme le problème et restitue les passages sans synthèse. `PULMOGUARD_ANSWER_MODEL` doit figurer dans `ollama list` sur cette machine. `PULMOGUARD_AGENTS=rules` désactive les agents qui utilisent un modèle de langage. `OLLAMA_URL` et `EMBEDDING_MODEL` sont utilisées par le service RAG autonome, notamment pour indexer le corpus. Si Ollama tourne sur une autre machine par Tailscale, mettre l’adresse privée du serveur dans les deux URL. Le modèle d’embeddings doit rester cohérent entre l’indexation et la recherche.
 
 Sur une installation Qdrant vide, construire l’index à partir des passages fournis dans le dépôt.
 
@@ -78,7 +78,9 @@ docker compose exec backend python -m src.backend.auth
 
 Ouvrir [PulmoGuard](http://127.0.0.1:8020/) et se connecter avec ce compte. Dans **Comptes médecins**, créer les comptes nominatifs. Cliquer sur un médecin pour consulter ses dossiers, leurs conversations et leurs radiographies en lecture seule. Les dossiers déjà présents avant l’ajout des comptes sont accessibles dans **Dossiers à attribuer**. Les attribuer au médecin concerné pour qu’ils apparaissent dans son espace.
 
-Se connecter avec un compte médecin, créer un dossier fictif puis joindre un DICOM. Pour tester le RAG, poser par exemple **« Que dit le guide BTS sur le suivi après la sortie pour un pneumothorax ? »**. La réponse textuelle et les extraits documentaires apparaissent dans le chat.
+L’administrateur peut aussi réinitialiser le mot de passe d’un médecin, désactiver ou réactiver son compte, transférer un dossier et lire le **Journal** des consultations et des actions. Chaque utilisateur change son mot de passe dans **Mon compte**. Si l’administrateur a perdu le sien, lancer `docker compose exec backend python -m src.backend.auth reset`.
+
+Se connecter avec un compte médecin, créer un dossier fictif puis joindre un DICOM. Pour tester le RAG, poser par exemple **« Que dit le guide BTS sur le suivi après la sortie pour un pneumothorax ? »**. La réponse textuelle et les extraits documentaires apparaissent dans le chat. Le médecin peut ensuite rédiger le **compte rendu** de l’examen, l’enregistrer en brouillon, le valider et le télécharger en PDF. Un compte rendu validé n’est plus modifiable.
 
 Pour activer le sélecteur d’exemples, renseigner `PULMOGUARD_DEMO_DATASET` avec le chemin local du dossier contenant les DICOM de référence, puis relancer le backend. L’import de DICOM dans le chat fonctionne indépendamment de ce sélecteur.
 
@@ -94,17 +96,20 @@ flowchart TD
     W --> REG["V7b_ft · estimation de surface"]
     V8 --> FILTRE["Filtre du masque"]
     V9 --> FILTRE
-    API --> G["LangGraph · orchestration du chat"]
+    API --> G["LangGraph · planificateur"]
+    G --> VA["Agent vision · lecture des résultats enregistrés"]
+    VA --> DB
     G --> MCP["MCP stdio · outils documentaires"]
     MCP --> Q["Qdrant · BM25 et vecteurs BGE-M3"]
     Q --> E["Sélection des preuves"]
     E --> L["Ollama · rédaction en français"]
-    L --> API
+    L --> VER["Vérificateur · réponse et passages cités"]
+    VER --> API
 ```
 
 **Parcours vision.** L’import crée un examen lié à la discussion. Le DICOM est conservé dans un volume local et un worker calcule les résultats à partir de la même image. La galerie de la discussion donne accès à l’original, au masque affiché et aux sorties de chaque modèle. Le filtre de segmentation réutilise le score calculé par V8. Le régresseur calcule sa propre estimation depuis l’image. La visibilité du masque et la classe prédite ont des seuils distincts.
 
-**Parcours documentaire.** LangGraph identifie le type de demande et choisit les outils à appeler. Le chemin documentaire peut utiliser une session MCP stdio réutilisée par le backend. Qdrant retrouve les passages, l’Evidence Builder les sélectionne et Ollama rédige la réponse. Le contrôle des citations relie les références au contenu transmis au modèle. En cas de délai dépassé, le chat peut restituer les passages retrouvés.
+**Parcours documentaire.** Le planificateur reçoit la question et les six derniers messages. Il choisit les agents avec le modèle de langage et revient à des règles fixes si celui-ci est indisponible. L’agent vision relit les résultats enregistrés en base, signale un score proche du seuil ou un écart entre les deux surfaces, et ne recalcule rien. Le vérificateur compare la réponse aux passages cités et affiche ses réserves. Il ne réécrit pas la réponse. Le chemin documentaire peut utiliser une session MCP stdio réutilisée par le backend. Qdrant retrouve les passages, l’Evidence Builder les sélectionne et Ollama rédige la réponse. Le contrôle des citations relie les références au contenu transmis au modèle. En cas de délai dépassé, le chat peut restituer les passages retrouvés.
 
 ### De l’envoi d’une radiographie à son affichage
 
@@ -286,9 +291,9 @@ Pour comparer certaines versions sur les mêmes radios, le rapport utilise un **
 ## Recherche documentaire
 
 1. **Préparation du corpus.** Les huit PDF BTS 2023 sont extraits par Docling et regroupés en **548 passages** liés à un document, une page et une section.
-2. **Compréhension de la requête.** Le routeur distingue les demandes de résultats vision, les questions documentaires et les demandes mixtes. La normalisation prépare des termes de recherche adaptés au corpus.
+2. **Compréhension de la requête.** Le planificateur distingue les demandes de résultats vision, les questions documentaires et les demandes mixtes. Il complète une question de suite avec le sujet des messages précédents. La normalisation prépare des termes de recherche adaptés au corpus.
 3. **Récupération.** BGE-M3 produit les embeddings. Qdrant combine la recherche dense et BM25 par fusion RRF sur le chemin hybride.
-4. **Sélection des preuves.** Le parcours web examine jusqu’à **20 candidats**. Le filtre de pertinence, la déduplication et MMR aident à retenir jusqu’à **5 extraits**.
+4. **Sélection des preuves.** Le parcours web examine jusqu’à **40 candidats**. Le filtre de pertinence, la déduplication et MMR aident à retenir jusqu’à **5 extraits**.
 5. **Réponse sourcée.** Ollama rédige un texte en français avec un plafond de **384 jetons de génération**. L’interface affiche les citations et les passages consultés. La vérification des références contrôle leur rattachement aux extraits fournis.
 
 Le pipeline RAG autonome propose aussi des modes de recherche directe et un reranker Jina optionnel. Les métriques du jeu documentaire historique décrivent la configuration évaluée à l’époque. [Architecture RAG](docs/rag_architecture.md) · [Protocole d’évaluation documentaire](docs/rag_validation.md)
@@ -303,7 +308,7 @@ Le pipeline RAG autonome propose aussi des modes de recherche directe et un rera
 ### Sélection des preuves, rédaction et affichage
 
 1. **Normaliser la requête.** Le chemin web exploite des règles bilingues pour améliorer la recherche dans le corpus anglais. Il applique le périmètre d’un document ou d’une annexe quand la demande le précise. Une demande explicite d’afficher une page peut utiliser le texte extrait de cette page.
-2. **Écarter les passages hors sujet.** Les requêtes cliniques privilégient les passages qui répondent au sujet demandé, par exemple une recommandation de suivi plutôt qu’une page de correspondance. La comparaison de textes élimine les doublons exacts. Un échec de recherche peut déclencher une tentative lexicale.
+2. **Écarter les passages hors sujet.** Les requêtes cliniques privilégient les passages qui répondent au sujet demandé, par exemple une recommandation de suivi plutôt qu’une page de correspondance. Le guide BTS couvre aussi l’infection et le cancer de la plèvre : ces passages sont écartés quand la question ne les mentionne pas. La comparaison de textes élimine les doublons exacts. Un échec de recherche peut déclencher une tentative lexicale.
 3. **Diversifier avec MMR.** Quand assez de candidats restent, MMR équilibre la pertinence d’un passage et sa similarité avec les passages déjà sélectionnés. Une question portant sur deux étapes peut ainsi récupérer des extraits sur chacune. Le nombre final dépend des passages pertinents disponibles.
 4. **Rédiger avec les extraits.** Le modèle reçoit la question et le texte numéroté des passages. Le prompt lui demande de reprendre les conditions et les délais énoncés par les sources, de répondre point par point et d’associer chaque point à une citation. Le profil web utilise une fenêtre de **3 072 jetons** et un plafond de **384 jetons de sortie**.
 5. **Contrôler et restituer.** Le graphe vérifie que les identifiants cités correspondent aux passages transmis. L’interface présente le texte, les citations, les extraits et les liens PDF. En cas de synthèse indisponible, les passages trouvés restent consultables.
@@ -312,7 +317,7 @@ La session MCP persistante évite de relancer le processus documentaire à chaqu
 
 ### Ce qui a été évalué
 
-Le jeu de recherche historique comportait **10 questions en français**. Les configurations testées ont obtenu un **Hit@6 de 100 %** sur ces dix questions. Le **MRR@6** était de **0,692** en BM25, **0,900** en dense, **0,817** en hybride et **0,883** en hybride avec Jina et MMR. Hit@6 indique la présence d’un passage attendu parmi les six premiers. Le MRR mesure à quel rang arrive le premier passage attendu. Ces résultats évaluent la récupération sur ce petit jeu. Le profil web actuel et la fidélité des réponses nécessitent leurs propres mesures. [Résultats de la validation documentaire](docs/rag_validation.md)
+Le jeu de recherche historique comportait **10 questions en français**. Les configurations testées ont obtenu un **Hit@6 de 100 %** sur ces dix questions. Le **MRR@6** était de **0,692** en BM25, **0,900** en dense, **0,817** en hybride et **0,883** en hybride avec Jina et MMR. Hit@6 indique la présence d’un passage attendu parmi les six premiers. Le MRR mesure à quel rang arrive le premier passage attendu. Ces résultats évaluent la récupération sur ce petit jeu. Le chat web a ensuite été mesuré sur **40 questions** : le bon agent est choisi dans **40 cas contre 30 avant**, et le passage attendu est retrouvé pour **23 questions documentaires sur 23 contre 20**. Ce jeu a servi aux réglages. Sur dix questions de contrôle, le résultat reste à **9 sur 10**. La fidélité clinique des réponses n’a pas été évaluée par un médecin. [Résultats de la validation documentaire](docs/rag_validation.md)
 
 ## Reproduire les expériences
 
@@ -383,6 +388,15 @@ Les comparaisons vision de la campagne finale sont détaillées dans le [rapport
 | `POST /folders/{folder_id}/exams/{exam_id}/retry` | Demander une relance des sorties à compléter |
 | `GET /folders/{folder_id}/exams/{exam_id}/images/{kind}` | Obtenir un aperçu disponible pour cet examen |
 | `POST /folders/{folder_id}/conversations/{conversation_id}/chat` | Poser une question dans la discussion |
+| `GET /assistant/status` | Savoir si Ollama répond et si le modèle est installé |
+| `GET`, `POST`, `PUT /folders/{folder_id}/exams/{exam_id}/report` | Lire, créer ou modifier le compte rendu |
+| `POST /folders/{folder_id}/exams/{exam_id}/report/validate` | Valider et verrouiller le compte rendu |
+| `GET /folders/{folder_id}/exams/{exam_id}/report/pdf` | Télécharger le compte rendu |
+| `POST /auth/password` | Changer son mot de passe |
+| `PATCH /admin/doctors/{doctor_id}` | Désactiver ou réactiver un médecin |
+| `POST /admin/doctors/{doctor_id}/password` | Réinitialiser le mot de passe d’un médecin |
+| `PATCH /admin/folders/{folder_id}/owner` | Attribuer ou transférer un dossier |
+| `GET /admin/journal` | Lire le journal d’accès, avec filtres |
 | `GET /documents/{doc_id}/pdf` | Ouvrir un document du corpus |
 
 La documentation interactive est disponible dans [Swagger UI](http://127.0.0.1:8020/docs) quand l’application tourne.
