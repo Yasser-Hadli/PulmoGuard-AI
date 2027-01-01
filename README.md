@@ -253,6 +253,41 @@ La perte **Huber** utilise une forme quadratique pour une erreur jusqu’à **1 
 
 Le [rapport expérimental](docs/vision_v7_rapport.md) détaille les réglages, la logique de sélection et les comparaisons entre versions.
 
+### Versions et fichiers de configuration
+
+Chaque ligne renvoie au fichier YAML de la version. Les versions retenues dans l’application sont **V8**, **V9 filtré par V8** et **V7b_ft**.
+
+| Classification | Entraînement |
+|---|---|
+| [V1](configs/classification.yaml) | Référence à 256 × 256 avec augmentation d’intensité |
+| [V2](configs/classification_v2.yaml) | Augmentation géométrique et photométrique, entraînement de la tête puis dégel du réseau |
+| [V3A](configs/classification_v3a.yaml) | Entrée 384 × 384 avec augmentation d’intensité |
+| [V3B](configs/classification_v3b.yaml) | Entrée 384 × 384 et CLAHE en ligne sur 30 % des chargements |
+| [V4](configs/classification_v4.yaml) | Premier export PNG avec CLAHE sur chaque radio et rotation plus zoom sur une partie |
+| [V5](configs/classification_v5.yaml) | Deuxième export PNG avec une copie tournée par radio |
+| [V7a](configs/classification_v7a.yaml) | Train augmenté V7a : original et trois copies transformées par radio (29 888 images, 22 % de malades) |
+| [V7b](configs/classification_v7b.yaml) | Train augmenté V7b : six copies par radio malade (34 883 images, 33 % de malades) |
+| [V8](configs/classification_v8.yaml) | Train V7b, dropout 0,5, weight decay 0,01, taux 3e-5 et label smoothing 0,05 |
+
+| Segmentation | Entraînement |
+|---|---|
+| [V1](configs/segmentation_v1.yaml) | U-Net simple à 256 × 256, perte BCE + Dice |
+| [V2](configs/segmentation_v2.yaml) | U-Net simple à 384 × 384, perte BCE + Dice |
+| [V3](configs/segmentation_v3.yaml) | U-Net simple à 256 × 256, perte BCE + Tversky |
+| [V4](configs/segmentation_v4.yaml) | Encodeur ResNet18 préentraîné, entrée 256 × 256, perte BCE + Dice |
+| [V5](configs/segmentation_v5.yaml) | Architecture V4 entraînée sur les 14 944 PNG et masques du deuxième export |
+| [V6](configs/segmentation_v6.yaml) | Architecture V4 entraînée sur les 7 472 PNG et masques CLAHE seuls |
+| [V7a2](configs/segmentation_v7a2.yaml) | Architecture V4 entraînée sur le train augmenté V7a, taux 1e-4 |
+| [V9](configs/segmentation_v9.yaml) | V7a2 avec le terme Dice calculé sur les radios positives seulement, ce qui évite l'effondrement vers des masques vides |
+
+| Régression | Entraînement |
+|---|---|
+| [V1](configs/regression_v1.yaml) | Initialisation à partir du classifieur V3B, encodeur gelé et entraînement de la tête de régression |
+| [V2](configs/regression_v2.yaml) | Reprise de V1 et ajustement de la dernière couche résiduelle avec un taux d’apprentissage distinct |
+| [V7b](configs/regression_v7b.yaml) · [V7b_ft](configs/regression_v7b_ft.yaml) | Recette V1 puis V2, entraînée sur le train augmenté V7b |
+
+Gains mesurés sur le test face aux versions précédentes, avec un intervalle de confiance à 95 % : ROC-AUC **+0,016** [+0,002 ; +0,029] pour V8 face à V3B, Dice **+0,104** [+0,081 ; +0,127] pour V9 filtré face à V4, MAE équilibrée **−0,036 point** [−0,062 ; −0,012] pour V7b_ft face à V2. [Rapport V7/V8/V9](docs/vision_v7_rapport.md)
+
 ## Résultats sur le test interne
 
 Les chiffres s’appuient sur **1 602 radios**, dont **357 positives** et **1 245 négatives**. Les seuils des configurations retenues proviennent de la validation. Une fausse alerte de classification est une radio négative classée positive. En segmentation, le compteur indique une radio négative où un masque est présent.
