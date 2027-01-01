@@ -30,6 +30,14 @@ SYNONYMS = {
     r"\bhaut[s]? risque[s]?\b": "high-risk characteristics",
     r"\bpremier épisode\b": "first episode",
     r"\bdrainage thoracique\b": "chest drainage",
+    r"\bdrain(?: thoracique)?\b": "chest drain",
+    r"\baspiration à l(?:['’]|\s+)aiguille\b": "needle aspiration",
+    r"\b(?:à|au moment de|lors de) la sortie\b": "at discharge",
+    r"\b(?:surface|taille) (?:visible sur la radio|du pneumothorax|radiographique)\b": "size of pneumothorax",
+    r"\b(?:tabac|tabagisme|fumer|cigarettes?)\b": "smoking",
+    r"\bplongée\b": "scuba diving",
+    r"\b(?:femme enceinte|grossesse)\b": "pregnancy",
+    r"\bsous tension\b": "tension pneumothorax",
 }
 
 

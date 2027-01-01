@@ -12,6 +12,13 @@ CONSERVATIVE = re.compile(r"\bconservative management\b", re.I)
 AIR_TRAVEL = re.compile(r"\b(?:air travel|flying|fly|flights?)\b", re.I)
 INITIAL = re.compile(r"\b(?:initial|acute) management\b", re.I)
 OVERVIEW = re.compile(r"\b(?:que dit|dit quoi)\b.*\bpneumothorax(?: spontan[ée])?\s*[?!.]*$", re.I)
+SIZE = re.compile(r"\bsize of pneumothorax\b", re.I)
+SMOKING = re.compile(r"\bsmok\w*\b", re.I)
+HIGH_RISK = re.compile(r"\bhigh[- ]risk\b", re.I)
+# The BTS guideline also covers pleural infection and malignancy, which are outside this corpus' purpose.
+PNEUMOTHORAX = re.compile(r"pneumothora|\b(?:PSP|SSP)\b|\bair[- ]leak", re.I)
+OTHER_PLEURAL = re.compile(r"pleural infection|empyema|parapneumonic|\bRAPID\b|malignant pleural|\bMPE\b|"
+                           r"mesothelioma|thoracentesis|pleural malignancy|undiagnosed (?:unilateral )?pleural effusion", re.I)
 CONSERVATIVE_RECOMMENDATION = re.compile(r"\bconservative management can be considered\b", re.I)
 TOPICS = (
     (FOLLOW_UP, "discharge advice respiratory physician follow-up pneumothorax resolution",
@@ -22,6 +29,12 @@ TOPICS = (
     (INITIAL, "acute management of spontaneous pneumothorax recommendations",
      re.compile(r"\bacute management for spontaneous pneumothorax recommendations\b|"
                 r"\binitial treatment of (?:primary spontaneous pneumothorax|PSP)\b", re.I)),
+    (HIGH_RISK, "high-risk characteristics pneumothorax haemodynamic compromise hypoxia underlying lung disease",
+     re.compile(r"\bhigh[- ]risk characteristics\b", re.I)),
+    (SIZE, "size of pneumothorax indication for invasive management symptoms intervention",
+     re.compile(r"\bsize of pneumothorax is no longer\b|\bsufficient size to intervene\b", re.I)),
+    (SMOKING, "smoking cessation risk of recurrence lifestyle advice",
+     re.compile(r"\bsmoking influences\b|\blifestyle advice on issues such as smoking\b", re.I)),
 )
 ADMIN_SECTIONS = {"correspondence to", "contributors", "references", "declarations of interests"}
 ADMIN_TEXT = ("for correspondence", "to cite:", "guideline process handbook", "gradeprofiler", "meta-bias assessment")
@@ -31,6 +44,8 @@ def evidence_query(query: str) -> str:
     hints = [hint for topic, hint, _ in TOPICS if topic.search(query)]
     if not hints and OVERVIEW.search(query):
         hints = ["spontaneous pneumothorax summary of recommendations acute management first episode"]
+    if not hints and not PNEUMOTHORAX.search(query):
+        hints = ["spontaneous pneumothorax"]
     return " ".join([query, *hints])
 
 
@@ -46,6 +61,8 @@ def clinical_candidates(query: str, passages: list[RetrievedPassage]) -> list[Re
         text = " ".join(passage.text.casefold().split())
         section = passage.section.strip().casefold()
         if not text or text in seen or section in ADMIN_SECTIONS or any(marker in text for marker in ADMIN_TEXT):
+            continue
+        if OTHER_PLEURAL.search(passage.text) and not PNEUMOTHORAX.search(passage.text) and not OTHER_PLEURAL.search(query):
             continue
         seen.add(text)
         direct = {index for index, (_, anchor) in enumerate(topics) if anchor.search(text)}
