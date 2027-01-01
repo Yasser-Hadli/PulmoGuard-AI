@@ -124,3 +124,38 @@ dialog::backdrop { background: #142a2b65; }
 .history-button { align-self: center; }
 .assignment-form { display: flex; gap: 8px; align-items: center; }
 .session-status { display: grid; justify-items: center; gap: 12px; padding: 30px; }
+
+textarea { font: inherit; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; color: var(--ink); }
+textarea:focus-visible { outline: 2px solid #008e82; outline-offset: 3px; }
+a.outline { text-decoration: none; justify-self: start; }
+.success { background: #e6f4ec; color: #1d5a3c; border: 1px solid #c4e1d1; border-radius: 8px; padding: 8px 12px; }
+.warning { background: #fdf6e3; color: #6a4a08; border: 1px solid #eddcae; border-radius: 8px; padding: 8px 12px; }
+.conversation > .warning { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 9px 14px 0; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 12px; }
+.check svg { flex: none; margin-top: 2px; }
+.check p + p { margin-top: 4px; }
+.result-note { font-size: 12px; background: #fdf6e3; color: #6a4a08; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.disclaimer { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.report { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; }
+.report .error, .report .success { margin: 0; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; }
+.report-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.badge { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px; background: #fdf6e3; color: #6a4a08; }
+.badge.validated { background: #e6f4ec; color: #1d5a3c; }
+.report-text { display: grid; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.report-text p { white-space: pre-wrap; }
+.confirm { display: grid; gap: 8px; }
+.admin-doctor { grid-template-columns: 1fr auto; }
+.admin-doctor.inactive .doctor-open { opacity: .6; }
+.doctor-open { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; text-align: left; border: 0; background: transparent; color: var(--ink); padding: 0; }
+.doctor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.doctor-actions .outline { font-size: 12px; padding: 6px 9px; }
+.reset-form { grid-column: 1 / -1; display: flex; gap: 8px; align-items: end; }
+.reset-form label, .journal-filters label { display: grid; gap: 6px; flex: 1; }
+.reset-form input, .journal-filters input { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; color: var(--ink); }
+.journal-filters { display: flex; flex-wrap: wrap; gap: 12px; }
+.table-scroll { overflow-x: auto; }
+.journal { width: 100%; border-collapse: collapse; background: white; }
+.journal th, .journal td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.journal th { color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) { .admin-doctor { grid-template-columns: 1fr; } .patient-header { flex-wrap: wrap; } }

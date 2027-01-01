@@ -2,35 +2,36 @@ import React, { FormEvent, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, ArrowUp, BookOpen, ChevronRight, FileImage, FolderPlus, ImageIcon, LoaderCircle, MessageSquare, Plus, ScanLine, Search, Trash2, X } from 'lucide-react'
 import { API, json, request, RequestError } from './api'
-import { AdminHome, LoginScreen, Topbar } from './accounts'
+import { AccountPage, AdminHome, JournalPage, LoginScreen, Topbar } from './accounts'
 import type { Account, AdminView, Doctor } from './accounts'
+import { ReportPanel } from './report'
+import { CheckNotes, Results } from './results'
+import type { Check, Exam } from './results'
 import './styles.css'
 
 type Folder = { id: string; first_name: string; last_name: string; date_of_birth: string }
 type Thread = { id: string }
 type DemoCase = { id: string; label: string }
 type Source = { id: string; title: string; doc_id: string; page: number; citation?: string; text: string; section?: string }
-type Block = { type: string; text: string; exam_id?: string; image?: string; sources?: Source[]; passages?: Source[] }
+type Block = { type: string; text: string; exam_id?: string; image?: string; sources?: Source[]; passages?: Source[]; check?: Check }
 type Message = { id: number; role: 'user' | 'assistant'; content: string; details: { blocks?: Block[]; kind?: 'exam_attachment'; exam_id?: string } }
-type Output = { status: string; model?: string; score?: number; threshold?: number; label?: string; mask_state?: string; surface_pct?: number; raw_surface_pct?: number; gate_status?: string }
-type Exam = { id: string; filename: string; status: string; created_at: string; images: Record<string,string>; outputs: Record<string, Output> }
 type AttachedExam = Exam & { attachment: Message }
 
 const fullname = (folder: Folder) => `${folder.first_name} ${folder.last_name}`
 const date = (value: string) => new Date(value.length === 10 ? value + 'T12:00:00' : value).toLocaleDateString('fr-FR')
-const num = (value: number | undefined, digits = 2) => value === undefined ? '—' : value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
 const labels: Record<string, string> = { original: 'Original', overlay: 'Masque affiché' }
-const classificationLabels: Record<string, string> = { positive: 'Positif', negative: 'Négatif' }
+type AssistantStatus = { ready: boolean; reachable: boolean; missing: string[] }
 const examStatus: Record<string, string> = { queued: 'En attente', running: 'Analyse en cours', complete: 'Résultats disponibles', partial: 'Résultats partiels' }
 const threadPath = (folderId: string, threadId: string) => `/folders/${folderId}/conversations/${threadId}`
 
-function App({account, onLogout, adminView, onBack}: {
-  account: Account; onLogout: () => void; adminView: AdminView | null; onBack: () => void
+function App({account, onLogout, onAccount, adminView, onBack}: {
+  account: Account; onLogout: () => void; onAccount: () => void; adminView: AdminView | null; onBack: () => void
 }) {
   const readOnly = account.role === 'admin'
   const unassigned = adminView === 'unassigned'
   const foldersPath = unassigned ? '/admin/unassigned-folders' : adminView ? `/admin/doctors/${adminView.id}/folders` : '/folders'
   const [doctors, setDoctors] = useState<Doctor[]>([])
+  const [assistant, setAssistant] = useState<AssistantStatus | null>(null)
   const [assignee, setAssignee] = useState('')
   const [assigning, setAssigning] = useState(false)
   const [moreFolders, setMoreFolders] = useState(false)
@@ -67,9 +68,13 @@ function App({account, onLogout, adminView, onBack}: {
 
   useEffect(() => {
     if (!readOnly) void request<DemoCase[]>('/demo-cases').then(setCases).catch(() => {})
-    if (unassigned) void request<Doctor[]>('/admin/doctors').then(setDoctors).catch(error => setNotice(error.message))
+    if (!readOnly) void checkAssistant()
+    if (readOnly) void request<Doctor[]>('/admin/doctors').then(setDoctors).catch(error => setNotice(error.message))
     void loadFolders(0)
   }, [foldersPath])
+  async function checkAssistant() {
+    try { setAssistant(await request<AssistantStatus>('/assistant/status')) } catch { setAssistant(null) }
+  }
   async function loadFolders(offset: number) {
     setLoadingFolders(true)
     try {
@@ -123,12 +128,12 @@ function App({account, onLogout, adminView, onBack}: {
 
   async function assignFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!unassigned || !active || !assignee || assigning) return
+    if (!readOnly || !active || !assignee || assigning) return
     const id = active.id
     const operation = scope.current
     setAssigning(true); setNotice('')
     try {
-      await request(`/admin/unassigned-folders/${id}`, { ...json({ doctor_id: assignee }), method: 'PATCH' })
+      await request(`/admin/folders/${id}/owner`, { ...json({ doctor_id: assignee }), method: 'PATCH' })
       setFolders(current => current.filter(folder => folder.id !== id))
       if (scope.current === operation) {
         scope.current++
@@ -218,7 +223,7 @@ function App({account, onLogout, adminView, onBack}: {
           }
         } catch { if (scope.current === operation) setText(content) }
       }
-    } finally { if (scope.current === operation) { setPending(false); setPendingText('') } }
+    } finally { if (scope.current === operation) { setPending(false); setPendingText('') }; void checkAssistant() }
   }
 
   async function confirmDelete(event: FormEvent<HTMLFormElement>) {
@@ -258,7 +263,7 @@ function App({account, onLogout, adminView, onBack}: {
   const filtered = folders.filter(folder => fullname(folder).toLowerCase().includes(filter.toLowerCase().trim()))
   return (
     <div className="application">
-      <Topbar account={account} onLogout={onLogout}/>
+      <Topbar account={account} onLogout={onLogout} onAccount={onAccount}/>
       <div className="workspace">
         <aside className="sidebar">
           {readOnly && <button className="outline admin-back" onClick={onBack}><ArrowLeft size={16}/> Comptes médecins</button>}
@@ -279,16 +284,22 @@ function App({account, onLogout, adminView, onBack}: {
             <div><h1>{active ? fullname(active) : 'Dossiers patients'}</h1>
             {active && <p>Né(e) le {date(active.date_of_birth)}<span className="middot">·</span>{exams.length} examen{exams.length === 1 ? '' : 's'}</p>}</div>
             {active && !readOnly && <div className="patient-actions"><button className="outline upload" onClick={() => file.current?.click()} disabled={!thread || uploading}><FileImage size={18}/>{uploading ? 'Envoi en cours…' : 'Envoyer un DICOM'}</button><button className="icon-button danger-icon" aria-label="Supprimer le dossier" title="Supprimer le dossier" onClick={() => { setNotice(''); setDeleteTarget(active) }}><Trash2 size={17}/></button></div>}
-            {unassigned && active && <form className="assignment-form" onSubmit={assignFolder}>
+            {readOnly && active && <form className="assignment-form" onSubmit={assignFolder}>
               <select aria-label="Médecin à qui attribuer le dossier" required value={assignee} onChange={event => setAssignee(event.target.value)}>
-                <option value="">Choisir un médecin</option>
-                {doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.display_name}</option>)}
+                <option value="">{unassigned ? 'Choisir un médecin' : 'Transférer à…'}</option>
+                {doctors.filter(doctor => doctor.active && !(typeof adminView === 'object' && adminView?.id === doctor.id)).map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.display_name}</option>)}
               </select>
-              <button className="outline" disabled={!assignee || assigning}>Attribuer</button>
+              <button className="outline" disabled={!assignee || assigning}>{unassigned ? 'Attribuer' : 'Transférer'}</button>
             </form>}
             {!readOnly && <input ref={file} type="file" accept=".dcm,.dicom,application/dicom" hidden onChange={event => { const image = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void upload(image) }}/>}
           </header>
           {notice && !dialog && !deleteTarget && <div className="error" role="alert">{notice}<button className="icon-button" aria-label="Fermer" onClick={() => setNotice('')}><X size={15}/></button></div>}
+          {!readOnly && assistant && !assistant.ready && <div className="warning" role="status">
+            <span>{assistant.reachable
+              ? `Modèle absent du serveur Ollama : ${assistant.missing.join(', ')}. Les réponses rédigées sont indisponibles.`
+              : 'Le serveur Ollama ne répond pas. Les résultats et les extraits du BTS restent disponibles, mais pas les réponses rédigées.'}</span>
+            <button className="outline" onClick={() => void checkAssistant()}>Vérifier</button>
+          </div>}
           <div className="thread">
             {readOnly && (!active || !messages.length) && <div className="empty"><span className="empty-icon"><MessageSquare size={28}/></span><h2>{active ? 'Aucun message dans ce dossier' : 'Sélectionne un dossier'}</h2></div>}
             {!readOnly && !active && <div className="empty"><span className="empty-icon"><MessageSquare size={28}/></span><h2>Ouvre un dossier pour commencer</h2><p>Retrouve les examens et les conversations d’un patient au même endroit.</p><button className="primary" onClick={() => setDialog(true)}>Créer un dossier</button></div>}
@@ -309,6 +320,7 @@ function App({account, onLogout, adminView, onBack}: {
                 {block.type === 'vision' && <strong className="block-heading"><ScanLine size={16}/> Résultats de l’examen</strong>}
                 {block.type === 'description' && <strong className="block-heading"><ImageIcon size={16}/> Description vision-langage</strong>}
                 <p>{block.text}</p>
+                {block.check && <CheckNotes check={block.check}/>}
                 {block.image && block.exam_id && <button className="message-image" aria-label="Afficher le masque dans la visionneuse" onClick={() => displayExam(block.exam_id!, 'overlay')}><img src={API + block.image} alt="Radiographie avec le masque prédit"/></button>}
                 {block.sources?.length ? <div className="sources">{block.sources.map(item => <button title={item.title} key={item.id} onClick={() => setSource(item)}>{item.citation ? `[${item.citation}] ` : ''}Page {item.page}</button>)}</div> : null}
                 {block.passages?.length ? <details className="evidence">
@@ -360,14 +372,9 @@ function App({account, onLogout, adminView, onBack}: {
                 {selected.images[imageKind] || selected.images.original ? <img alt={labels[imageKind]} src={API + (selected.images[imageKind] ?? selected.images.original)}/> : <ImageIcon size={26}/>}
               </div>
               <div className="layers" aria-label="Calques de la radiographie">{Object.keys(labels).filter(kind => selected.images[kind]).map(kind => <button key={kind} aria-pressed={imageKind === kind} onClick={() => setImageKind(kind)}>{labels[kind]}</button>)}</div>
-              <div className="readings">
-                <Result title="Classification" model="V8" output={selected.outputs.classification}
-                  value={classificationLabels[selected.outputs.classification?.label ?? ''] ?? '—'}
-                  subtitle={`Score V8 · ${num(selected.outputs.classification?.score, 3)}`}/>
-                <Result title="Segmentation" model="U-Net V9" output={selected.outputs.segmentation} value={num(selected.outputs.segmentation?.surface_pct) + ' %'} subtitle={selected.outputs.segmentation?.mask_state === 'mask_suppressed' ? 'Masque retiré par le filtre' : selected.outputs.segmentation?.mask_state === 'mask_empty' ? 'Masque vide' : 'Surface du masque affiché'}/>
-                <Result title="Régression" model="V7b_ft" output={selected.outputs.regression} value={num(selected.outputs.regression?.surface_pct) + ' %'} subtitle="Estimation de la surface de l’image"/>
-              </div>
+              <Results exam={selected}/>
               {!readOnly && selected.status === 'partial' && <button className="outline" onClick={() => void retry()}>Relancer les sorties manquantes</button>}
+              {active && ['complete', 'partial'].includes(selected.status) && <ReportPanel key={selected.id} folderId={active.id} examId={selected.id} readOnly={readOnly}/>}
             </> : <div className="inspection-empty"><ImageIcon size={25}/><p>Aucune radiographie envoyée dans cette discussion.</p></div>}
         </aside>
       </div>
@@ -396,19 +403,13 @@ function App({account, onLogout, adminView, onBack}: {
   )
 }
 
-function Result({title, model, output, value, subtitle}: {title: string; model: string; output: Output | undefined; value: string; subtitle: string}) {
-  return <div className="reading"><div><strong>{title}</strong><small>{output?.model ?? model}</small></div>
-    {output?.status === 'ok' ? <div className="reading-value"><strong>{value}</strong><small>{subtitle}</small></div>
-      : <span className="waiting">{output?.status === 'unavailable' ? 'Indisponible' : output?.status === 'running' ? 'En cours…' : 'En attente'}</span>}
-  </div>
-}
-
 function SessionRoot() {
   const [account, setAccount] = useState<Account | null>(null)
   const [adminView, setAdminView] = useState<AdminView | null>(null)
+  const [page, setPage] = useState<'home' | 'account' | 'journal'>('home')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  function clearSession() { setAccount(null); setAdminView(null); setError('') }
+  function clearSession() { setAccount(null); setAdminView(null); setPage('home'); setError('') }
   async function checkSession() {
     setError(''); setLoading(true)
     try { setAccount(await request<Account>('/auth/me')) }
@@ -432,10 +433,12 @@ function SessionRoot() {
   if (!account) return <LoginScreen onLogin={setAccount}/>
   return <>
     {error && <div className="error" role="alert">{error}<button className="outline" onClick={() => void logout()}>Réessayer la déconnexion</button></div>}
-    {account.role === 'admin' && !adminView
-      ? <AdminHome account={account} onLogout={logout} open={setAdminView}/>
+    {page === 'account' ? <AccountPage account={account} onLogout={logout} onBack={() => setPage('home')}/>
+      : page === 'journal' ? <JournalPage account={account} onLogout={logout} onAccount={() => setPage('account')} onBack={() => setPage('home')}/>
+      : account.role === 'admin' && !adminView
+      ? <AdminHome account={account} onLogout={logout} onAccount={() => setPage('account')} onJournal={() => setPage('journal')} open={setAdminView}/>
       : <App key={typeof adminView === 'object' ? adminView?.id ?? account.id : adminView}
-             account={account} onLogout={logout} adminView={adminView} onBack={() => setAdminView(null)}/>}
+             account={account} onLogout={logout} onAccount={() => setPage('account')} adminView={adminView} onBack={() => setAdminView(null)}/>}
   </>
 }
 
