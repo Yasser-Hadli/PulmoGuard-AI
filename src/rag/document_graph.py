@@ -5,14 +5,17 @@ import operator
 import re
 from collections.abc import Callable
 from pathlib import Path
+from textwrap import shorten
 from time import perf_counter
 from typing import Annotated, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+import httpx
 from pydantic import Field
 
 from .agents.answer_agent import AnswerAgent
 from .agents.query_intelligence_agent import QueryIntelligenceAgent, QueryPlan
+from .evidence import FOLLOW_UP
 from .schemas import AskRequest, RetrievedPassage
 from .tools.rag_tool import RAGSearchTool
 
@@ -40,6 +43,7 @@ class DocumentState(TypedDict, total=False):
     generation_attempts: Annotated[list[dict], operator.add]
     trace: Annotated[list[dict], operator.add]
     repaired: bool
+    generation_timed_out: bool
     answer: str
     cited_indices: list[int]
     status: Status
@@ -72,6 +76,9 @@ def build_document_graph(
     extracted_dir: Path,
     *,
     page_reader: Callable[[str, int], list[RetrievedPassage]] | None = None,
+    return_excerpts_on_timeout: bool = False,
+    retry_retrieval: bool = True,
+    retry_generation: bool = True,
 ):
     def plan(state: DocumentState) -> DocumentState:
         request = state["request"]
@@ -139,6 +146,8 @@ def build_document_graph(
         for passage in state["passages"]:
             text = " ".join(passage.text.split()).casefold()
             if text and text not in seen and (doc_id is None or passage.doc_id == doc_id):
+                if state["route"] == "retrieve" and state["request"].clinical_evidence and len(passage.text) > 1450:
+                    passage = passage.model_copy(update={"text": shorten(passage.text, width=1450, placeholder="…")})
                 selected.append(passage)
                 seen.add(text)
         return {"selected": selected[:state["request"].top_k]}
@@ -154,7 +163,9 @@ def build_document_graph(
         if state["selected"]:
             return {"repaired": True}
         mode = query_plan.retrieval_mode
-        if alternative == query_plan.retrieval_query:
+        if state["request"].clinical_evidence:
+            alternative, mode = query_plan.retrieval_query, "bm25"
+        elif alternative == query_plan.retrieval_query:
             mode = "hybrid" if mode != "hybrid" else "bm25"
         return {"repaired": True, "plan": query_plan.model_copy(update={
             "retrieval_query": alternative, "retrieval_mode": mode,
@@ -163,10 +174,18 @@ def build_document_graph(
     def generate(state: DocumentState) -> DocumentState:
         passages = state["selected"]
         question = state["request"].question
+        if state["request"].clinical_evidence and FOLLOW_UP.search(state["plan"].retrieval_query):
+            question += "\nSi les extraits prévoient un contrôle radiologique, précise pour qui et à quel délai."
         if state.get("generation_attempts"):
             question += "\nPour cette nouvelle tentative, vérifie que chaque citation [S…] existe dans les sources fournies."
-        answer = answer_agent.run(question, passages)
-        return {"answer": answer, "generation_attempts": [{
+        timed_out = False
+        try:
+            answer = answer_agent.run(question, passages)
+        except httpx.TimeoutException:
+            if not return_excerpts_on_timeout:
+                raise
+            answer, timed_out = "", True
+        return {"answer": answer, "generation_timed_out": timed_out, "generation_attempts": [{
             "context": [
                 {"citation": f"S{index}", **serialize(passage)}
                 for index, passage in enumerate(passages, start=1)
@@ -175,6 +194,10 @@ def build_document_graph(
 
     def validate_citations(state: DocumentState) -> DocumentState:
         answer = state["answer"]
+        if state["request"].clinical_evidence and re.search(
+            r"\b(?:secondaire|secondary)\s*\(PSP\)|\b(?:primaire|primary)\s*\(SSP\)", answer, re.I,
+        ):
+            return {"status": "insufficient_evidence", "cited_indices": []}
         tokens = CITATION.findall(answer)
         if tokens and all(
             len(token) <= len(str(len(state["selected"])))
@@ -192,6 +215,9 @@ def build_document_graph(
             status, answer = "clarification", state["clarification"]
         elif status == "answered":
             answer = state["answer"]
+        elif state.get("generation_timed_out"):
+            status = "insufficient_evidence"
+            answer = "La rédaction a pris trop de temps. Les passages BTS retrouvés restent consultables ci-dessous."
         elif selected and not state["request"].generate_answer:
             status, answer = "retrieved", None
         else:
@@ -223,7 +249,7 @@ def build_document_graph(
     def after_evidence(state: DocumentState) -> str:
         if state["selected"]:
             return "generate" if state["request"].generate_answer else "finish"
-        if state["route"] == "retrieve" and not state.get("repaired"):
+        if retry_retrieval and state["route"] == "retrieve" and not state.get("repaired"):
             return "evidence_repairer"
         return "finish"
 
@@ -233,11 +259,12 @@ def build_document_graph(
         ["generate", "retrieve"],
     )
     graph.add_edge("generate", "validate_citations")
-    graph.add_conditional_edges(
-        "validate_citations",
-        lambda state: "finish" if state["cited_indices"] or state.get("repaired") else "evidence_repairer",
-        ["finish", "evidence_repairer"],
-    )
+    def after_citations(state: DocumentState) -> str:
+        if not retry_generation or state["cited_indices"] or state.get("repaired") or state.get("generation_timed_out"):
+            return "finish"
+        return "evidence_repairer"
+
+    graph.add_conditional_edges("validate_citations", after_citations, ["finish", "evidence_repairer"])
     graph.add_edge("finish", END)
     return graph.compile()
 

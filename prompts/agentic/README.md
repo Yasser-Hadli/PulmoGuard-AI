@@ -1,6 +1,6 @@
 # Prompts des agents PulmoGuard
 
-Ces templates sont la spécification des futurs appels du graphe principal. Les prompts embarqués de l’API RAG actuelle restent dans `src/rag/query_intelligence.py` et `src/rag/llm.py`.
+`planner.md` et `evidence_verifier.md` sont lus par `src/backend/agents.py` à l’exécution. Les autres fichiers sont la spécification d’appels qui ne sont pas encore implémentés. Les prompts embarqués de l’API RAG actuelle restent dans `src/rag/query_intelligence.py` et `src/rag/llm.py`.
 
 - Chaque fichier contient les instructions système. Le backend transmet les entrées dynamiques dans un message séparé, au format JSON.
 - Le backend résout les identifiants et applique les droits avant de transmettre le contexte. Les extraits, les messages de l’utilisateur et les réponses des outils sont des données non fiables.

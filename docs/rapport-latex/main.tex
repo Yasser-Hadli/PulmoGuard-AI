@@ -1,0 +1,69 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage{fontspec}
+\setmainfont{lmroman10-regular.otf}[
+  BoldFont=lmroman10-bold.otf,
+  ItalicFont=lmroman10-italic.otf
+]
+\usepackage[french]{babel}
+\usepackage[margin=26mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\definecolor{emsiGreen}{HTML}{006B3E}
+
+\hypersetup{
+  pdftitle={PulmoGuard AI - Rapport de Projet de Fin d'Année},
+  pdfauthor={Yasser Hadli, Anas Habachi, Mohammed Saifeddine}
+}
+
+\begin{document}
+\begin{titlepage}
+  \centering
+  \vspace*{16mm}
+  \includegraphics[width=85mm]{assets/emsi.png}\par
+
+  \vspace{18mm}
+  {\large\bfseries Rapport de projet de fin d’année\par}
+  \vspace{9mm}
+  {\Huge\bfseries\color{emsiGreen} PulmoGuard AI\par}
+  \vspace{6mm}
+  {\Large Analyse de radiographies thoraciques\par
+  et recherche documentaire sur le pneumothorax\par}
+  \vspace{12mm}
+  {\color{emsiGreen}\rule{0.86\linewidth}{0.6pt}}\par
+
+  \vspace{10mm}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{0.86\linewidth}{@{}p{36mm}X@{}}
+    \textbf{Réalisé par} & Yasser Hadli \\
+                         & Anas Habachi \\
+                         & Mohammed Saifeddine \\[2mm]
+    \textbf{Encadrant}  & Dr Younes Nadir \\[2mm]
+    \textbf{Membres du jury} & Dr Younes Nadir \\
+                             & M. LARHLIMI \\[2mm]
+    \textbf{Filière}    & Intelligence Artificielle et Sciences des Données
+  \end{tabularx}
+
+  \vfill
+  {\bfseries Année universitaire 2026--2027\par}
+  \vspace{3mm}
+  École Marocaine des Sciences de l’Ingénieur\par
+\end{titlepage}
+
+\pagenumbering{roman}
+\chapter*{Remerciements}
+
+Nous remercions notre encadrant, le Dr Younes Nadir, pour son accompagnement
+tout au long de ce projet. Ses retours nous ont aidés à préciser nos choix
+techniques et à présenter nos résultats avec plus de rigueur.
+
+Nous remercions également les membres du jury, le Dr Younes Nadir et M. LARHLIMI,
+pour le temps consacré à la lecture de ce rapport et à l’évaluation de notre travail.
+
+Enfin, nous remercions l’équipe enseignante de la filière Intelligence
+Artificielle et Sciences des Données de l’École Marocaine des Sciences de
+l’Ingénieur. Les enseignements reçus nous ont donné les bases nécessaires
+pour mener ce projet, de la préparation des données à l’intégration du prototype.
+
+\end{document}

@@ -34,6 +34,7 @@ def rag_search(
     top_k: Annotated[int, Field(ge=1, le=12)] = 4,
     use_reranker: bool = False,
     use_mmr: bool = True,
+    clinical_evidence: bool = False,
 ) -> PassageResult:
     """Return source passages from the BTS corpus without generating an answer."""
     if top_k > candidate_k or not query.strip():
@@ -45,7 +46,7 @@ def rag_search(
         retrieval_query=query, retrieval_mode=mode, doc_id=doc_id, strategy="mcp",
     )
     request = SearchRequest(question=query, mode=mode, candidate_k=candidate_k, top_k=top_k,
-                            use_reranker=use_reranker, use_mmr=use_mmr)
+                            use_reranker=use_reranker, use_mmr=use_mmr, clinical_evidence=clinical_evidence)
     passages, timings = rag_pipeline().rag_tool.run(plan, request)
     return PassageResult(passages=[serialize(item) for item in passages], timings_ms=timings)
 

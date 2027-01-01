@@ -1,0 +1,420 @@
+[
+ {
+  "id": "c01",
+  "question": "Quels examens faire en cas de suspicion de pneumothorax spontané ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "chest",
+   "radiograph"
+  ]
+ },
+ {
+  "id": "c02",
+  "question": "Faut-il refaire une radio après la sortie ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "follow-up"
+  ]
+ },
+ {
+  "id": "c03",
+  "question": "Quel traitement selon la surface du pneumothorax ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "symptom"
+  ]
+ },
+ {
+  "id": "c04",
+  "question": "Quand peut-on reprendre l’avion après un pneumothorax ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "fly"
+  ]
+ },
+ {
+  "id": "c05",
+  "question": "Dans quels cas une prise en charge conservatrice est-elle possible ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "conservative"
+  ]
+ },
+ {
+  "id": "c06",
+  "question": "Qu’est-ce qu’un pneumothorax spontané secondaire ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "secondary"
+  ]
+ },
+ {
+  "id": "c07",
+  "question": "Quels sont les critères de haut risque au premier bilan ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "high-risk",
+   "high risk"
+  ]
+ },
+ {
+  "id": "c08",
+  "question": "Que faire si la fuite d’air persiste ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "air leak"
+  ]
+ },
+ {
+  "id": "c09",
+  "question": "VATS ou thoracotomie : quelle différence pour la récidive ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "thoracotomy"
+  ]
+ },
+ {
+  "id": "c10",
+  "question": "Quel est l’intérêt d’une pleurodèse chimique ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "pleurodesis"
+  ]
+ },
+ {
+  "id": "c11",
+  "question": "Quand proposer une chirurgie après un premier épisode ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "surgery"
+  ]
+ },
+ {
+  "id": "c12",
+  "question": "La prise en charge ambulatoire est-elle recommandée ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "ambulatory"
+  ]
+ },
+ {
+  "id": "c13",
+  "question": "Peut-on faire de la plongée après un pneumothorax ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "diving"
+  ]
+ },
+ {
+  "id": "c14",
+  "question": "Comment traiter un pneumothorax chez une femme enceinte ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "pregnan"
+  ]
+ },
+ {
+  "id": "c15",
+  "question": "Que recommande le BTS pour un pneumothorax sous tension ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "tension"
+  ]
+ },
+ {
+  "id": "c16",
+  "question": "Quelle est la place de l’aspiration à l’aiguille ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "aspiration"
+  ]
+ },
+ {
+  "id": "c17",
+  "question": "Quels conseils donner au patient au moment de la sortie ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "discharge",
+   "advice"
+  ]
+ },
+ {
+  "id": "c18",
+  "question": "Quel drain thoracique utiliser et de quelle taille ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "drain"
+  ]
+ },
+ {
+  "id": "c19",
+  "question": "Quel est le lien entre tabac et pneumothorax ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "smok"
+  ]
+ },
+ {
+  "id": "c20",
+  "question": "Que dit l’annexe A3 sur le blood patch ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "blood"
+  ]
+ },
+ {
+  "id": "c21",
+  "question": "La surface visible sur la radio suffit-elle pour décider d’un drainage ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "size",
+   "symptom"
+  ]
+ },
+ {
+  "id": "c22",
+  "question": "Quels résultats attendre d’une thoracoscopie ?",
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "vats",
+   "thoracoscop"
+  ]
+ },
+ {
+  "id": "c23",
+  "question": "Montre le masque",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c24",
+  "question": "Quel est le score de cette radio ?",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c25",
+  "question": "Compare les deux surfaces mesurées",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c26",
+  "question": "Est-ce que cet examen est positif ?",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c27",
+  "question": "Le modèle a-t-il trouvé une zone anormale chez mon patient ?",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c28",
+  "question": "Explique le résultat de la classification",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c29",
+  "question": "Quelle est la taille du pneumothorax sur cette image ?",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c30",
+  "question": "Pourquoi le masque est-il affiché alors que la classe est négative ?",
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c31",
+  "question": "Affiche les examens du dossier",
+  "expected_agents": [
+   "exams"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c32",
+  "question": "Combien de radios ont été envoyées ?",
+  "expected_agents": [
+   "exams"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c33",
+  "question": "Quelle est la ROC-AUC du classifieur ?",
+  "expected_agents": [
+   "metrics"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c34",
+  "question": "Les modèles sont-ils fiables sur le jeu de test ?",
+  "expected_agents": [
+   "metrics"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c35",
+  "question": "Montre le masque et dis-moi ce que le BTS recommande pour le suivi",
+  "expected_agents": [
+   "vision",
+   "documentation"
+  ],
+  "keywords": [
+   "follow-up"
+  ]
+ },
+ {
+  "id": "c36",
+  "question": "Merci !",
+  "expected_agents": [
+   "greeting"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c37",
+  "question": "et pour le secondaire ?",
+  "history": [
+   {
+    "role": "user",
+    "content": "Quel est le traitement initial du pneumothorax spontané primaire ?"
+   },
+   {
+    "role": "assistant",
+    "content": "Une prise en charge conservatrice ou une aspiration peut être envisagée."
+   }
+  ],
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "secondary"
+  ]
+ },
+ {
+  "id": "c38",
+  "question": "Pourquoi ?",
+  "history": [
+   {
+    "role": "user",
+    "content": "Peut-on prendre l’avion tout de suite après un pneumothorax ?"
+   },
+   {
+    "role": "assistant",
+    "content": "Non, il faut attendre la résolution complète."
+   }
+  ],
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "fly"
+  ]
+ },
+ {
+  "id": "c39",
+  "question": "et sa surface ?",
+  "history": [
+   {
+    "role": "user",
+    "content": "Quel est le score de cette radio ?"
+   },
+   {
+    "role": "assistant",
+    "content": "V8 · score 0.977, seuil 0.126, classe prédite positif."
+   }
+  ],
+  "expected_agents": [
+   "vision"
+  ],
+  "keywords": []
+ },
+ {
+  "id": "c40",
+  "question": "Dans ce cas, quel suivi ?",
+  "history": [
+   {
+    "role": "user",
+    "content": "Dans quels cas une prise en charge conservatrice est-elle possible ?"
+   },
+   {
+    "role": "assistant",
+    "content": "Elle peut être envisagée chez les patients peu symptomatiques."
+   }
+  ],
+  "expected_agents": [
+   "documentation"
+  ],
+  "keywords": [
+   "follow-up"
+  ]
+ }
+]

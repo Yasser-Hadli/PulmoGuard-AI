@@ -33,7 +33,7 @@ flowchart TD
     SAVE --> FIN
 ```
 
-Le routage du chat produit une liste typée de tâches. Une demande mixte exécute les tâches indépendantes en parallèle, puis assemble leurs blocs de réponse. Les demandes simples suivent des règles déterministes. Le Planner LLM libre et la réparation générale d’un plan restent des extensions d’architecture. Le sous-graphe documentaire inclut déjà la relance bornée de recherche ou de rédaction.
+Le routage du chat produit une liste typée de tâches. Une demande mixte exécute les tâches indépendantes en parallèle, puis assemble leurs blocs de réponse. Le planificateur interroge le modèle de langage avec les derniers messages et une liste fermée d’agents. Son plan est validé par un schéma, et les règles déterministes prennent le relais en cas d’échec. Un vérificateur compare ensuite la réponse documentaire aux passages cités et affiche ses réserves. [Agents](src/backend/agents.py) · [Graphe](src/backend/assistant.py). La réparation automatique d’un plan et les dépendances entre tâches restent des extensions. Le sous-graphe documentaire inclut déjà la relance bornée de recherche ou de rédaction.
 
 ## 2. Dès l’arrivée d’une radiographie
 
@@ -133,7 +133,7 @@ Le calcul des écarts est fourni à l’agent par le backend. Les sorties resten
 1. **Récupération** · Le RAG renvoie une liste classée d’extraits après recherche et sélection. Une tentative journalise la requête, le périmètre et les passages retournés.
 2. **Contexte de génération** · L’Evidence Builder sélectionne les passages utiles. Chaque tentative garde le texte exact transmis et son alias `S1`, `S2`, etc.
 3. **Citations finales** · La réponse ne peut référencer que les alias disponibles pour cette génération. Chaque citation se résout vers le PDF, la page et le passage.
-4. **Support de l’affirmation** · Le contrôle des alias existe dans le graphe actuel. Le vérificateur sémantique proposé évalue si le passage justifie effectivement la phrase. Ses verdicts doivent être évalués sur des exemples annotés avant d’être utilisés comme garantie de qualité.
+4. **Support de l’affirmation** · Le contrôle des alias existe dans le graphe actuel. Le vérificateur sémantique évalue si le passage justifie effectivement la phrase, et un contrôle Python signale les nombres absents des passages. Ses verdicts doivent être évalués sur des exemples annotés avant d’être utilisés comme garantie de qualité.
 
 Le graphe actuel expose ces étapes sous `retrieval_attempts`, `selected_passages`, `generation_attempts[].context` et `cited_passages`. Dans le graphe principal, les sorties vision sont assemblées sous des champs structurés séparés des citations BTS. La réponse peut rendre ensemble les deux types de résultats sans présenter un extrait BTS comme preuve d’une prédiction sur une radio.
 

@@ -26,6 +26,7 @@ class SearchRequest(BaseModel):
     use_query_intelligence: bool = True
     use_reranker: bool = True
     use_mmr: bool = True
+    clinical_evidence: bool = False
 
 
 class AskRequest(SearchRequest):

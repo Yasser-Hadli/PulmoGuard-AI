@@ -26,6 +26,27 @@ Le reranking améliore le classement réciproque moyen de l'hybride brut de 0,81
 
 La configuration de production rapide a ensuite été retestée avec 10 candidats, un reranking Jina limité à 384 tokens et 4 passages finaux : `Hit@4 = 100 %`, `MRR@4 = 0,883`. La réduction de latence n'a donc pas dégradé ces deux mesures sur le jeu de validation.
 
+## Évaluation du chat après ajout des agents (1er janvier 2027)
+
+Jeu principal : `data/rag/eval/chat_questions.json`, 40 questions en français, dont 26 documentaires. Jeu de contrôle : `chat_questions_control.json`, 10 questions documentaires écrites après les réglages et non utilisées pour les faire. Les essais ont été faits sur processeur avec `qwen3:4b-instruct-2507-q4_K_M`, sans MCP ni Docker, avec des délais allongés.
+
+| Mesure | Avant | Après |
+|---|---:|---:|
+| Bons agents choisis, 40 questions | 30 | 40 |
+| Bons agents choisis avec les règles seules, 40 questions | 30 | 38 |
+| Passage attendu parmi les 5 premiers, 23 questions documentaires sans historique | 20 | 23 |
+| Passage attendu parmi les 5 premiers, 10 questions de contrôle | 9 | 9 |
+| Réponse rédigée avec citations, 12 premières questions documentaires | 9 | 12 |
+
+Lecture des 12 réponses. Avant, trois questions médicales étaient envoyées à l’agent vision et ne recevaient aucune réponse documentaire. La question sur les critères de haut risque recevait le score RAPID, qui concerne l’infection pleurale. La prise en charge ambulatoire était annoncée comme non recommandée, alors que le guide la recommande sous conditions pour le pneumothorax spontané primaire. Après, ces réponses sont corrigées, sauf celle sur le haut risque : le chat indique que les passages ne donnent pas la liste des critères. Le vérificateur émet une alerte sur une réponse et des nuances sur six.
+
+Ces chiffres restent indicatifs. Les 40 questions ont servi à régler le routage et la recherche, et un mot attendu dans un passage ne prouve pas que la réponse est juste. Le jeu de contrôle ne montre pas de gain. Sa question manquée porte sur la mucoviscidose, dont la traduction n’est pas dans le lexique. L’arbre décisionnel du guide est une image dans les PDF et son contenu n’est pas indexé.
+
+```bash
+python scripts/evaluate_chat.py routing
+python scripts/evaluate_chat.py answers --output resultats.json
+```
+
 ## Retests et corrections effectuées
 
 1. Désactivation de l'OCR Docling sur les PDF déjà textuels, tout en conservant l'analyse de structure et des tableaux.

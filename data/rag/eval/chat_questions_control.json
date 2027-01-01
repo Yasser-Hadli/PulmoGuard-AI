@@ -1,0 +1,12 @@
+[
+  {"id": "t01", "question": "Combien de jours faut-il attendre avant un vol commercial ?", "expected_agents": ["documentation"], "keywords": ["7 days"]},
+  {"id": "t02", "question": "Le patient fume toujours, que faut-il lui conseiller après son pneumothorax ?", "expected_agents": ["documentation"], "keywords": ["smok"]},
+  {"id": "t03", "question": "Un petit pneumothorax sans symptôme doit-il être drainé ?", "expected_agents": ["documentation"], "keywords": ["conservative", "symptom"]},
+  {"id": "t04", "question": "Peut-on utiliser une valve de Heimlich à domicile ?", "expected_agents": ["documentation"], "keywords": ["ambulatory", "heimlich"]},
+  {"id": "t05", "question": "Le talc est-il efficace pour éviter une récidive ?", "expected_agents": ["documentation"], "keywords": ["talc"]},
+  {"id": "t06", "question": "Que faire devant un pneumothorax cataménial ?", "expected_agents": ["documentation"], "keywords": ["catamenial"]},
+  {"id": "t07", "question": "Existe-t-il des formes familiales de pneumothorax ?", "expected_agents": ["documentation"], "keywords": ["familial", "birt"]},
+  {"id": "t08", "question": "Quelle prise en charge en cas de mucoviscidose ?", "expected_agents": ["documentation"], "keywords": ["cystic fibrosis"]},
+  {"id": "t09", "question": "Après combien de temps parle-t-on de fuite d’air prolongée ?", "expected_agents": ["documentation"], "keywords": ["air leak"]},
+  {"id": "t10", "question": "La chirurgie réduit-elle la durée d’hospitalisation ?", "expected_agents": ["documentation"], "keywords": ["length of hospital stay", "length of stay"]}
+]

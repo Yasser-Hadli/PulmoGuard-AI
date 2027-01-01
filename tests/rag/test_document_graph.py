@@ -1,6 +1,7 @@
 import json
 from unittest.mock import Mock
 
+import httpx
 import pytest
 
 from src.rag.agents.query_intelligence_agent import QueryPlan
@@ -9,7 +10,7 @@ from src.rag.schemas import QueryUnderstanding, RetrievedPassage
 
 
 @pytest.fixture
-def workflow(tmp_path):
+def workflow(tmp_path, request):
     doc = {"doc_id": "bts_a3_air_leak_2023", "title": "Annexe A3"}
     catalog = tmp_path / "documents.json"
     catalog.write_text(json.dumps([doc]))
@@ -30,7 +31,8 @@ def workflow(tmp_path):
     rag.run.return_value = ([passage], {})
     answer = Mock()
     answer.run.return_value = "Réponse documentaire [S1]."
-    graph = build_document_graph(planner, rag, answer, catalog, tmp_path)
+    graph = build_document_graph(planner, rag, answer, catalog, tmp_path,
+                                 return_excerpts_on_timeout=getattr(request, "param", False))
     return graph, rag, answer, passage
 
 
@@ -90,3 +92,15 @@ def test_unsupported_citation_is_repaired_once_then_withheld(workflow):
     assert answer.run.call_count == 2
     assert result["cited_passages"] == []
     assert "[S9]" not in result["answer"]
+
+
+@pytest.mark.parametrize("workflow", [True], indirect=True)
+def test_slow_synthesis_returns_retrieved_passages(workflow):
+    graph, _, answer, passage = workflow
+    answer.run.side_effect = httpx.ReadTimeout("Ollama timeout")
+    result = ask(graph, "Quel est le sujet de l’annexe A3 ?")["result"]
+    assert result["status"] == "insufficient_evidence"
+    assert "pris trop de temps" in result["answer"]
+    assert [item["id"] for item in result["selected_passages"]] == [passage.id]
+    assert result["cited_passages"] == []
+    assert answer.run.call_count == 1

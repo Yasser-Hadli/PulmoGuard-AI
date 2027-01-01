@@ -29,7 +29,7 @@ small, .muted { color: var(--muted); }
 .workspace { display: grid; grid-template-columns: minmax(205px, .9fr) minmax(370px, 2.35fr) minmax(260px, 1.13fr); min-height: calc(100dvh - 63px); }
 .sidebar, .inspection { background: #f5f8f6; padding: 22px 17px; }
 .sidebar { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
-.inspection { border-left: 1px solid var(--line); }
+.inspection { border-left: 1px solid var(--line); min-width: 0; }
 .nav-heading, .inspection-heading, .patient-header, .reading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .icon-button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); background: white; border-radius: 8px; color: var(--ink); }
 .search, .composer { display: flex; align-items: center; border: 1px solid var(--line); background: white; border-radius: 10px; gap: 10px; }
@@ -61,13 +61,27 @@ small, .muted { color: var(--muted); }
 .block-heading, .sources { margin-bottom: 7px; }
 .sources { margin-top: 10px; }
 .sources button { color: var(--accent); font-size: 12px; padding: 4px 8px; }
+.evidence { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.evidence summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 650; }
+.evidence blockquote { margin: 10px 0 0; padding: 4px 0 4px 10px; border-left: 2px solid #b4d6cc; font-size: 12px; }
+.source-reference { border: 0; padding: 0; margin-bottom: 4px; background: transparent; color: var(--accent); font-weight: 650; text-align: left; }
 .message-image { padding: 0; border: 0; background: transparent; margin-top: 10px; }
 .message-image img { display: block; max-width: min(100%, 330px); max-height: 280px; border-radius: 8px; }
+.exam-attachment { display: block; width: min(220px, 100%); padding: 0; border: 1px solid #c8dcd5; border-radius: 9px; overflow: hidden; background: #fff; color: var(--ink); text-align: left; }
+.exam-attachment:hover { border-color: var(--accent); }
+.exam-attachment img { width: 100%; height: 150px; display: block; object-fit: contain; background: #142020; }
+.attachment-caption { display: grid; grid-template-columns: 16px minmax(0, 1fr) 15px; gap: 8px; align-items: center; padding: 8px; }
+.attachment-caption strong, .attachment-caption small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer { margin: 0 clamp(16px, 3vw, 40px) 20px; padding: 6px; }
 .send { width: 35px; height: 35px; border-radius: 8px; display: grid; place-items: center; }
 .inspection-heading { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .inspection-empty { display: grid; justify-items: center; gap: 8px; padding: 40px 10px; }
-.exam-selector { display: grid; gap: 5px; margin: 13px 0; color: var(--muted); font-size: 12px; }
+.exam-strip { display: flex; gap: 8px; overflow-x: auto; padding: 5px; margin: 9px -5px 4px; }
+.exam-thumb { flex: 0 0 74px; display: grid; place-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); font-size: 11px; }
+.exam-thumb img { display: block; width: 64px; height: 56px; object-fit: contain; background: #142020; border-radius: 5px; }
+.exam-thumb:hover, .exam-thumb[aria-pressed=true] { border-color: var(--accent); background: #e3f1ed; color: var(--accent); }
+.exam-caption { display: grid; gap: 2px; margin: 8px 0 10px; font-size: 13px; }
+.exam-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 select, .patient-form input { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; color: var(--ink); }
 .viewer { background: #142020; aspect-ratio: 1; display: grid; place-items: center; border-radius: 9px; overflow: hidden; color: #b4c7c3; }
 .viewer img { width: 100%; height: 100%; object-fit: contain; }
@@ -92,3 +106,58 @@ dialog::backdrop { background: #142a2b65; }
 .demo-picker { display: flex; width: fit-content; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
 .demo-picker select { width: auto; max-width: 100%; }
 .image-consent { display: flex; align-items: center; gap: 6px; margin: 0 clamp(16px, 3vw, 40px) 7px; color: var(--muted); font-size: 12px; }
+.patient-actions { display: flex; align-items: center; gap: 8px; }
+.danger-icon { color: #934039; }
+.danger-button { background: #a73830; color: #fff; border: 1px solid #a73830; border-radius: 8px; padding: 9px 11px; font-weight: 650; }
+
+.account-bar { display: flex; align-items: center; gap: 12px; }
+.login-page { min-height: calc(100dvh - 63px); display: grid; place-items: center; padding: 20px; }
+.account-card { width: min(100%, 420px); background: white; border: 1px solid var(--line); border-radius: 12px; padding: 26px; }
+.admin-home { display: grid; gap: 20px; max-width: 920px; margin: auto; padding: clamp(18px, 5vw, 52px); }
+.admin-home > .outline { justify-self: start; }
+.admin-list { display: grid; gap: 8px; }
+.admin-doctor { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; text-align: left; padding: 14px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; }
+.admin-doctor:hover { border-color: var(--accent); }
+.admin-doctor small { display: block; }
+.admin-back, .more-folders { margin-bottom: 12px; align-self: start; }
+.more-folders { margin-top: 10px; }
+.history-button { align-self: center; }
+.assignment-form { display: flex; gap: 8px; align-items: center; }
+.session-status { display: grid; justify-items: center; gap: 12px; padding: 30px; }
+
+textarea { font: inherit; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; color: var(--ink); }
+textarea:focus-visible { outline: 2px solid #008e82; outline-offset: 3px; }
+a.outline { text-decoration: none; justify-self: start; }
+.success { background: #e6f4ec; color: #1d5a3c; border: 1px solid #c4e1d1; border-radius: 8px; padding: 8px 12px; }
+.warning { background: #fdf6e3; color: #6a4a08; border: 1px solid #eddcae; border-radius: 8px; padding: 8px 12px; }
+.conversation > .warning { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 9px 14px 0; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 12px; }
+details.check { display: block; }
+.check summary { cursor: pointer; }
+.check svg { flex: none; margin-top: 2px; }
+.check p + p { margin-top: 4px; }
+.result-note { font-size: 12px; background: #fdf6e3; color: #6a4a08; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.disclaimer { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.report { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; }
+.report .error, .report .success { margin: 0; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; }
+.report-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.badge { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px; background: #fdf6e3; color: #6a4a08; }
+.badge.validated { background: #e6f4ec; color: #1d5a3c; }
+.report-text { display: grid; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.report-text p { white-space: pre-wrap; }
+.confirm { display: grid; gap: 8px; }
+.admin-doctor { grid-template-columns: 1fr auto; }
+.admin-doctor.inactive .doctor-open { opacity: .6; }
+.doctor-open { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; text-align: left; border: 0; background: transparent; color: var(--ink); padding: 0; }
+.doctor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.doctor-actions .outline { font-size: 12px; padding: 6px 9px; }
+.reset-form { grid-column: 1 / -1; display: flex; gap: 8px; align-items: end; }
+.reset-form label, .journal-filters label { display: grid; gap: 6px; flex: 1; }
+.reset-form input, .journal-filters input { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; color: var(--ink); }
+.journal-filters { display: flex; flex-wrap: wrap; gap: 12px; }
+.table-scroll { overflow-x: auto; }
+.journal { width: 100%; border-collapse: collapse; background: white; }
+.journal th, .journal td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.journal th { color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) { .admin-doctor { grid-template-columns: 1fr; } .patient-header { flex-wrap: wrap; } }
