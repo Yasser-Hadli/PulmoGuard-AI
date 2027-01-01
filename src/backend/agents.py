@@ -211,7 +211,8 @@ def vision_notes(exam: dict) -> list[str]:
 
 
 # A sentence about the passages themselves is not a clinical claim.
-ABOUT_SOURCES = re.compile(r"\b(?:sources?|passages?|extraits?)\b.*\b(?:fourni|disponible|cité|ne (?:mentionn|précis|permett|donn))", re.I)
+ABOUT_SOURCES = re.compile(r"\b(?:sources?|passages?|extraits?)\b.*\b(?:fourni|disponible|cité|ne (?:mentionn|précis|permett|donn))|"
+                           r"\bil n(?:’|')(?:y a|existe) pas\b.*\b(?:sources|passages|extraits)\b", re.I)
 
 
 def claims_of(answer: str) -> list[dict]:
@@ -266,6 +267,7 @@ def document_check(block: dict, model: LanguageModel | None) -> dict | None:
             verdicts = {check.id: check.verdict for check in result.checks}
         except (httpx.HTTPError, ValidationError, ValueError, KeyError) as exc:
             LOGGER.info("Verifier unavailable (%s); keeping the fixed checks", type(exc).__name__)
+    partial = []
     for claim in cited:
         verdict = (verdicts or {}).get(claim["id"])
         if claim["id"] in wrong:
@@ -273,9 +275,11 @@ def document_check(block: dict, model: LanguageModel | None) -> dict | None:
         elif verdict == "unsupported":
             notes.append(f"Non confirmé par le passage cité : « {claim['text']} »")
         elif verdict == "partial" and claim["id"] not in general:
-            notes.append(f"Confirmé en partie seulement : « {claim['text']} »")
+            partial.append(f"Confirmé en partie seulement : « {claim['text']} »")
     complete = verdicts is not None and all(claim["id"] in verdicts for claim in cited)
-    return {"status": "warning" if notes else "ok" if complete else "unchecked", "notes": notes, "claims": len(claims)}
+    # A partly confirmed sentence is a detail to read, not an alert.
+    status = "warning" if notes else "unchecked" if not complete else "partial" if partial else "ok"
+    return {"status": status, "notes": notes + partial, "claims": len(claims)}
 
 
 def verify_blocks(state: dict, model: LanguageModel | None) -> list[dict]:

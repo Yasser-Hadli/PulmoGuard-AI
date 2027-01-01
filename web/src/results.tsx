@@ -2,7 +2,7 @@ import { CircleCheck, TriangleAlert } from 'lucide-react'
 
 export type Output = { status: string; model?: string; score?: number; threshold?: number; label?: string; mask_state?: string; surface_pct?: number; raw_surface_pct?: number; gate_status?: string; gate_threshold?: number }
 export type Exam = { id: string; filename: string; status: string; created_at: string; images: Record<string,string>; outputs: Record<string, Output> }
-export type Check = { status: 'ok' | 'warning' | 'unchecked'; notes: string[] }
+export type Check = { status: 'ok' | 'partial' | 'warning' | 'unchecked'; notes: string[] }
 
 const classificationLabels: Record<string, string> = { positive: 'Positif', negative: 'Négatif' }
 const num = (value: number | undefined, digits = 2) => value === undefined ? '—' : value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
@@ -10,6 +10,8 @@ const num = (value: number | undefined, digits = 2) => value === undefined ? '�
 export function CheckNotes({check}: {check: Check}) {
   if (check.status === 'warning') return <div className="check warning"><TriangleAlert size={15}/>
     <div><strong>À vérifier</strong>{check.notes.map(note => <p key={note}>{note}</p>)}</div></div>
+  if (check.status === 'partial') return <details className="check muted"><summary>Contrôle automatique : {check.notes.length} phrase{check.notes.length > 1 ? 's' : ''} à nuancer</summary>
+    {check.notes.map(note => <p key={note}>{note}</p>)}</details>
   if (check.status === 'unchecked') return <p className="check muted">Cette réponse n’a pas été contrôlée par le vérificateur.</p>
   return <p className="check muted"><CircleCheck size={15}/> Contrôle automatique sans écart relevé.</p>
 }

@@ -78,6 +78,8 @@ def test_document_check_flags_numbers_sources_and_unsupported_claims():
     block["answer"] = "Le patient est revu après 2 à 4 semaines. [S1]"
     assert document_check(block, Model(verdicts))["status"] == "ok"
     assert document_check(block, None)["status"] == "unchecked"
+    partial = document_check(block, Model(Checks(checks=[Check(id=1, verdict="partial")])))
+    assert partial["status"] == "partial" and len(partial["notes"]) == 1
 
 
 def test_status_names_a_missing_model(monkeypatch):

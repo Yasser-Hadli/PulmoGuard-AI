@@ -75,8 +75,8 @@ def main() -> None:
         total = len(rows)
         print(f"Passage attendu trouvé : {sum(row['retrieved'] for row in rows)}/{total}")
         print(f"Réponses rédigées avec citations : {sum(row['answered'] for row in rows)}/{total}")
-        print(f"Sans écart relevé par le vérificateur : "
-              f"{sum(bool(row['check']) and row['check']['status'] == 'ok' for row in rows)}/{total}")
+        print(f"Sans alerte du vérificateur : "
+              f"{sum(bool(row['check']) and row['check']['status'] in ('ok', 'partial') for row in rows)}/{total}")
     if args.output:
         args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
 
