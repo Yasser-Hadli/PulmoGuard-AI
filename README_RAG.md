@@ -32,3 +32,5 @@ docker compose exec rag-api python -m src.rag.evaluate
 Le corpus se trouve dans `data/rag/raw/bts_2023`. Les extractions, chunks et rapports d'évaluation sont écrits sous `data/rag/`.
 
 Le premier appel avec Jina télécharge environ 557 Mo de poids dans le volume Docker `hf_models`. Le modèle local est destiné à la recherche/évaluation sous licence CC-BY-NC-4.0.
+ 
+ 

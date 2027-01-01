@@ -36,3 +36,59 @@ def test_annex_scope_is_distinct_from_a_specific_question():
 
 def test_model_metrics_are_routed_to_the_registry():
     assert plan({"question": "Quelles sont les métriques des modèles ?"})["task_names"] == ["metrics"]
+
+
+def test_documentary_search_falls_back_to_local_passages(monkeypatch):
+    from types import SimpleNamespace
+
+    from src.backend import assistant
+
+    def graph(local_only=False):
+        def invoke(state):
+            if not local_only:
+                raise RuntimeError("MCP unavailable")
+            request = state["request"]
+            assert request.mode == "bm25" and not request.generate_answer
+            return {"result": {
+                "status": "retrieved", "answer": None, "cited_passages": [],
+                "selected_passages": [{"id": "example", "title": "BTS", "page": 3, "doc_id": "bts", "text": "Extrait"}],
+            }}
+
+        return SimpleNamespace(invoke=invoke)
+
+    monkeypatch.setattr(assistant, "documentary_graph", graph)
+    monkeypatch.setattr(assistant, "rag_pipeline", lambda: SimpleNamespace(settings=SimpleNamespace(reranker_mode="none")))
+    block = assistant.document_block({"question": "Quels patients sont exclus de l’annexe A3 ?"})
+    assert block["type"] == "documentary"
+    assert block["sources"][0]["text"] == "Extrait"
+    assert "recherche locale" in block["text"]
+    assert "« Extrait »" in block["text"]
+
+
+def test_documentary_chat_generates_from_retrieved_passages(monkeypatch):
+    from types import SimpleNamespace
+
+    from src.backend import assistant
+
+    def graph(local_only=False):
+        assert not local_only
+
+        def invoke(state):
+            request = state["request"]
+            assert request.generate_answer and request.clinical_evidence and request.page is None
+            assert request.doc_id == "bts_guideline_2023"
+            passage = {"id": "example", "title": "BTS", "page": 10, "doc_id": request.doc_id,
+                       "text": "Follow-up recommendations", "section": "Discharge advice"}
+            return {"result": {
+                "status": "answered", "cited_passages": [{**passage, "citation": "S1"}],
+                "answer": "Le suivi est recommandé. [S1]", "selected_passages": [passage],
+            }}
+
+        return SimpleNamespace(invoke=invoke)
+
+    monkeypatch.setattr(assistant, "documentary_graph", graph)
+    monkeypatch.setattr(assistant, "rag_pipeline", lambda: SimpleNamespace(settings=SimpleNamespace(reranker_mode="none")))
+    block = assistant.document_block({"question": "Que recommande le guide BTS pour le suivi après la sortie ?"})
+    assert block["text"] == "Le suivi est recommandé. [S1]"
+    assert block["sources"][0]["citation"] == "S1"
+    assert block["passages"][0]["text"] == "Follow-up recommendations"

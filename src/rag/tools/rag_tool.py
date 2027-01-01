@@ -46,4 +46,5 @@ class RAGSearchTool:
             request.use_mmr,
             with_trace=True,
             doc_id=plan.doc_id,
+            clinical_evidence=request.clinical_evidence,
         )

@@ -142,7 +142,9 @@ docker compose up --build --wait backend
 curl --fail http://127.0.0.1:8020/health
 ```
 
-Ouvrir [Swagger](http://127.0.0.1:8020/docs) et exécuter `POST /folders` avec un dossier fictif.
+Créer le compte administrateur une fois avec `docker compose exec backend python -m src.backend.auth`. Dans l’application, l’admin crée les comptes médecins et peut parcourir leurs dossiers en lecture seule. Un médecin s’authentifie pour travailler sur ses propres dossiers. Le compte admin peut également attribuer les dossiers existants depuis **Dossiers à attribuer**. L’ouverture d’un dossier dans l’interface d’administration journalise le compte, l’identifiant du dossier et l’horodatage.
+
+Ouvrir [Swagger](http://127.0.0.1:8020/docs), se connecter avec `POST /auth/login` et un compte médecin, puis exécuter `POST /folders` avec un dossier fictif.
 
 ```json
 {
@@ -156,7 +158,7 @@ La réponse renvoie `folder_id` et `conversation_id`. Utiliser les deux valeurs 
 `POST /folders/{folder_id}/conversations/{conversation_id}/messages` avec
 `{"content":"Bonjour PulmoGuard"}`. La même route en GET relit le fil.
 `GET /folders` liste les dossiers et `GET /folders/{folder_id}/conversations` liste leurs fils.
-Les dossiers acceptent `limit` et `offset`. Le fil accepte `limit` et `after_id` pour lire les messages suivants.
+Les dossiers acceptent `limit` et `offset`. Le fil accepte `limit` et `after_id` pour lire les messages suivants, et `before_id` pour remonter dans l’historique.
 
 Pour vérifier la persistance, arrêter puis relancer les services sans supprimer le volume.
 
@@ -178,10 +180,12 @@ python -m pytest tests/backend tests/rag tests/vision -q
 `PULMOGUARD_DEMO_DATASET` peut pointer vers le dossier DICOM SIIM–ACR pour afficher les exemples intégrés. Pour vérifier le flux complet depuis le terminal :
 
 ```bash
-python3 scripts/smoke_pulmoguard.py
+python3 scripts/smoke_pulmoguard.py --username identifiant-medecin
 ```
 
-`PULMOGUARD_MULTIMODAL=true` active la description vision-langage. Le site demande l’autorisation de transférer l’aperçu pour chaque demande de description. `PULMOGUARD_MCP=true` fait passer les consultations documentaires par le serveur MCP stdio.
+`PULMOGUARD_MULTIMODAL=true` active la description vision-langage. Le site demande l’autorisation de transférer l’aperçu pour chaque demande de description. Avec `PULMOGUARD_MCP=true`, le backend réutilise une session MCP stdio pour les recherches documentaires et la réouvre si le transport est interrompu.
+
+`PULMOGUARD_ANSWER_MODEL` choisit le modèle de rédaction sur le serveur défini par `PULMOGUARD_OLLAMA_URL`. Le profil `qwen3:4b-instruct-2507-q4_K_M` peut être activé une fois ce modèle installé sur ce serveur. Le chat demande un contexte de 3 072 jetons et un maintien du modèle en mémoire de 30 minutes.
 
 L’option `--dicom /chemin/vers/exemple.dcm` teste l’import plutôt que le bouton d’exemple. Le script crée des dossiers fictifs et vérifie les trois sorties, les PNG, le refus d’accès par l’autre dossier et une réponse BTS citée. Dans le navigateur, le site affiche l’état des examens par lecture périodique. La rédaction sourcée est rendue après vérification des références.
 

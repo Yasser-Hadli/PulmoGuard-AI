@@ -29,4 +29,4 @@ Ces chiffres sont les sorties d’un examen de test. Les modèles restent évalu
 
 **Temps observés.** La sélection d’un examen déjà calculé a pris environ 0,32 s. Une réponse documentaire a pris environ 8,5 secondes lors d’un essai réel via MCP et Ollama. Une description synthétique a pris moins d’une seconde avec le modèle déjà chargé. Le premier appel multimodal a renvoyé un état indisponible. Après chargement du modèle, le même parcours a produit une description. Le délai d’inférence est plafonné et un état d’expiration explicite est affiché.
 
-**Rejouer.** Lancer `python3 scripts/smoke_pulmoguard.py` avec le site démarré. Voir le [README de mise en œuvre](../README_IMPLEMENTATION.md#lancer-lapplication-locale) pour la configuration. Cette validation couvre la démonstration locale de recherche.
+**Rejouer.** Lancer `python3 scripts/smoke_pulmoguard.py --username identifiant-medecin` avec le site démarré. Voir le [README de mise en œuvre](../README_IMPLEMENTATION.md#lancer-lapplication-locale) pour la configuration. Cette validation couvre la démonstration locale de recherche.

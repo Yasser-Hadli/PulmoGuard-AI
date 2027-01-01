@@ -16,11 +16,14 @@ SYNONYMS = {
     r"\bfuite d(?:['’]|\s+)air\b": "air leak",
     r"\bprise en charge conservatrice\b": "conservative management",
     r"\bprise en charge ambulatoire\b": "ambulatory management outpatient management",
+    r"\bprise en charge initiale\b": "initial management",
     r"\bprise en charge\b": "management",
     r"\bambulatoire\b": "ambulatory outpatient",
     r"\bchirurgie\b": "surgery surgical",
     r"\brécidive\b": "recurrence",
     r"\bavion\b": "flying air travel",
+    r"\bsuivi\b": "follow-up",
+    r"\b(?:après|apres) (?:la )?sortie\b": "after discharge",
     r"\bthoracoscopie\b": "VATS video-assisted thoracic surgery",
     r"\bthoracotomie\b": "thoracotomy",
     r"\bpleurodèse\b": "pleurodesis",
@@ -33,6 +36,8 @@ SYNONYMS = {
 def deterministic_normalize(query: str) -> str:
     cleaned = unicodedata.normalize("NFKC", query).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
+    cleaned = re.sub(r"(?<=\?)\s*(?:cite|indique|donne)\s+(?:les?\s+)?(?:sources?|passages?|extraits?|document\b).*$",
+                     "", cleaned, flags=re.IGNORECASE)
     expanded = cleaned
     for pattern, replacement in SYNONYMS.items():
         expanded = re.sub(pattern, replacement, expanded, flags=re.IGNORECASE)

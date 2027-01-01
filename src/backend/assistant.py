@@ -10,6 +10,7 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
+from textwrap import shorten
 from typing import TypedDict
 
 import httpx
@@ -18,6 +19,8 @@ from langgraph.graph import END, START, StateGraph
 from src.rag.config import Settings
 from src.rag.document_graph import ANNEX, DocumentRequest, build_document_graph
 from src.rag.pipeline import RAGPipeline
+from src.rag.agents.answer_agent import AnswerAgent
+from src.rag.llm import GroundedAnswerGenerator
 
 from .imaging import engine, exam_dir
 
@@ -49,21 +52,29 @@ def rag_pipeline() -> RAGPipeline:
         answer_model=os.getenv("PULMOGUARD_ANSWER_MODEL", "qwen3.5:9b"),
         reranker_mode=os.getenv("PULMOGUARD_RERANKER_MODE", "none"),
     )
-    return RAGPipeline(settings)
+    pipeline = RAGPipeline(settings)
+    pipeline.embedder.timeout = httpx.Timeout(10.0, connect=4.0)
+    pipeline.store.timeout = 8.0
+    return pipeline
 
 
 @cache
-def documentary_graph():
+def documentary_graph(local_only: bool = False):
     pipeline = rag_pipeline()
     settings = pipeline.settings
-    if enabled("PULMOGUARD_MCP"):
+    if not local_only and enabled("PULMOGUARD_MCP"):
         from .mcp_client import RemoteRAGTool, read_page
         tool = RemoteRAGTool()
     else:
         tool, read_page = pipeline.rag_tool, None
     return build_document_graph(
-        pipeline.query_agent, tool, pipeline.answer_agent, settings.metadata_file, settings.extracted_dir,
-        page_reader=read_page,
+        pipeline.query_agent, tool,
+        AnswerAgent(GroundedAnswerGenerator(
+            settings.ollama_url, settings.answer_model, timeout=30, max_tokens=384,
+            context_tokens=3072, keep_alive="30m",
+        )),
+        settings.metadata_file, settings.extracted_dir,
+        page_reader=read_page, return_excerpts_on_timeout=True, retry_retrieval=not local_only, retry_generation=False,
     )
 
 
@@ -72,7 +83,7 @@ def plan(state: ChatState) -> ChatState:
     if re.fullmatch(r"(bonjour|salut|bonsoir|merci)[.! ]*", question.strip()):
         return {"task_names": ["greeting"]}
     visual = bool(re.search(r"\b(masque|radio\w*|segmentation|regress\w*|surface\w*|score|classification|resultat\w*|examen\w*)\b", question))
-    documentary = bool(re.search(r"\b(bts|annexe|guide|document\w*|page|recommandation\w*|pdf)\b", question))
+    documentary = bool(re.search(r"\b(bts|btw|annexe|guide|document\w*|page|recommandation\w*|pdf)\b", question))
     catalog = bool(re.search(r"\b(liste|quels|quelles|combien)\b", question) and "dossier" in question)
     describe = bool(re.search(r"\b(decris|decrire|description)\b", question) and visual)
     metrics = bool(re.search(r"\b(metriques?|roc.auc|dice|sensibilites?|specificites?|mae)\b", question))
@@ -128,7 +139,6 @@ ANNEX_TOPICS = {
     "a5": "Les techniques opératoires pour le pneumothorax",
 }
 
-
 def annex_topic(question: str) -> str | None:
     matches = {match.lower() for match in ANNEX.findall(question)}
     scope_request = re.search(r"\b(sujet|theme|perimetre|de quoi (?:parle|traite))\b", normalized(question))
@@ -142,31 +152,65 @@ def document_block(state: ChatState) -> dict:
     if state.get("exam") and re.search(r"\b(ce resultat|cette radio|cet examen)\b", normalized(question)):
         question += "\nSujet documentaire : évaluation du pneumothorax en général. Ne pas tirer de conclusion individuelle."
     topic = annex_topic(question)
-    direct_page = bool(re.search(r"\b(montre|ouvre|affiche|lis)\b.*\bpage\s+\d+", normalized(question)))
+    plain = normalized(question)
+    page_lookup = bool(re.search(r"\bpage\s+\d+\b", plain))
+    direct_page = bool(re.search(r"\b(montre|ouvre|affiche|lis)\b", plain)) and page_lookup
+    unscoped = not (state.get("doc_id") or page_lookup or ANNEX.search(plain))
+    doc_id = state.get("doc_id")
+    if unscoped and re.search(r"\bguide (?:du )?bts\b", plain):
+        doc_id = "bts_guideline_2023"
+    fast_path = bool(topic or page_lookup)
+    clinical_query = not fast_path and not re.search(r"\b(auteurs?|affiliations?|correspondance|bibliographie)\b", plain)
     request = DocumentRequest(
-        question=question[:900], candidate_k=10, top_k=4, doc_id=state.get("doc_id"),
-        use_query_intelligence=False, generate_answer=not (direct_page or topic), page=1 if topic else None,
-        use_reranker=rag_pipeline().settings.reranker_mode != "none",
+        question=question[:900],
+        mode="bm25" if fast_path else "hybrid", candidate_k=20, top_k=5,
+        doc_id=doc_id,
+        use_query_intelligence=False, generate_answer=not (direct_page or topic),
+        page=1 if topic else None, clinical_evidence=clinical_query,
+        use_reranker=not fast_path and rag_pipeline().settings.reranker_mode != "none",
     )
+    local_fallback = False
     try:
-        answer = documentary_graph().invoke({"request": request})["result"]
-    except (OSError, RuntimeError, ValueError, httpx.HTTPError):
-        return {"type": "status", "text": "Le service documentaire est momentanément indisponible."}
+        answer = documentary_graph(local_only=fast_path).invoke({"request": request})["result"]
+    except (OSError, RuntimeError, ValueError, httpx.HTTPError) as exc:
+        LOGGER.info("Documentary route failed (%s); trying local BTS retrieval", type(exc).__name__)
+        fallback = request.model_copy(update={"mode": "bm25", "generate_answer": False, "use_reranker": False})
+        try:
+            answer = documentary_graph(local_only=True).invoke({"request": fallback})["result"]
+            local_fallback = True
+        except (OSError, RuntimeError, ValueError, httpx.HTTPError):
+            return {"type": "status", "text": "La recherche BTS est indisponible. Ton message est enregistré."}
     sources = answer["cited_passages"]
     message = answer["answer"]
+    passages = [
+        {**source, "citation": f"S{index}"}
+        for index, source in enumerate(answer.get("selected_passages", []), start=1)
+    ]
     if answer["status"] == "retrieved":
-        sources = answer["selected_passages"]
+        sources = passages
         message = "Voici la page demandée dans le corpus BTS."
+        if local_fallback and not (direct_page or topic):
+            message = "La synthèse est indisponible. Voici les passages retrouvés par la recherche locale dans le BTS."
         if topic and sources:
             sources = [{**sources[0], "citation": "S1"}]
             message = f"{topic} est le sujet de cette annexe [S1]."
     elif answer["status"] == "insufficient_evidence":
-        # A readable excerpt remains useful when the synthesis has no valid citation.
-        sources = answer["selected_passages"]
-    return {"type": "documentary", "text": message, "sources": [
-        {key: source[key] for key in ("id", "title", "page", "text", "doc_id", "citation") if key in source}
-        for source in sources
-    ]}
+        sources = passages
+    if sources and (answer["status"] == "insufficient_evidence" or (local_fallback and not fast_path)):
+        protocol_markers = ("gradeprofiler", "revman", "guideline process handbook")
+        preview = next((
+            source for source in sources
+            if not any(marker in source["text"].casefold() for marker in protocol_markers)
+        ), None)
+        if preview:
+            excerpt = shorten(preview["text"], width=440, placeholder="…")
+            message = f"{message}\n\nExtrait du BTS, en anglais [{preview['citation']}]\n« {excerpt} »"
+    visible_keys = ("id", "title", "page", "text", "doc_id", "citation", "section")
+    return {
+        "type": "documentary", "text": message,
+        "sources": [{key: source[key] for key in visible_keys if key in source} for source in sources],
+        "passages": [{key: source[key] for key in visible_keys if key in source} for source in passages],
+    }
 
 
 def describe_block(state: ChatState) -> dict:

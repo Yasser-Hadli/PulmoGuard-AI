@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from .embeddings import OllamaEmbeddings
+from .evidence import clinical_candidates, evidence_query
 from .qdrant_store import QdrantStore
 from .reranker import JinaReranker
 from .schemas import RetrievedPassage
@@ -50,13 +51,15 @@ class Retriever:
     def search(
         self, query: str, mode: str, candidate_k: int, top_k: int,
         use_reranker: bool, use_mmr: bool, with_trace: bool = False, doc_id: str | None = None,
+        *, clinical_evidence: bool = False,
     ):
         started = perf_counter()
+        retrieval_query = evidence_query(query) if clinical_evidence else query
         embedding_started = perf_counter()
-        vector = self.embedder.embed([query])[0] if mode != "bm25" else []
+        vector = self.embedder.embed([retrieval_query])[0] if mode != "bm25" else []
         embedding_ms = (perf_counter() - embedding_started) * 1000
         search_started = perf_counter()
-        points = self.store.search(query, vector, mode, candidate_k, doc_id=doc_id)
+        points = self.store.search(retrieval_query, vector, mode, candidate_k, doc_id=doc_id)
         qdrant_ms = (perf_counter() - search_started) * 1000
         passages = []
         for point in points:
@@ -85,6 +88,8 @@ class Retriever:
             passages.sort(key=lambda p: p.rerank_score if p.rerank_score is not None else -math.inf, reverse=True)
         reranker_ms = (perf_counter() - rerank_started) * 1000
         mmr_started = perf_counter()
+        if clinical_evidence:
+            passages = clinical_candidates(query, passages)
         if use_mmr:
             passages = mmr(passages, top_k, self.mmr_lambda)
         else:
